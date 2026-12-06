@@ -30,6 +30,11 @@ jobs:
         shell: pwsh
         run: lib/scripts/patch.ps1 iOS
 
+      - name: Remove device-only Geetest plugin for Simulator test
+        run: |
+          git apply -R lib/scripts/geetest_ios.patch
+          flutter pub get
+
       - name: Run Flutter Widget Tests
         run: flutter test --no-pub test/liquid_glass_test.dart
 
