@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
 import 'package:material_ui/material_ui.dart';
@@ -20,11 +21,29 @@ class SimpleScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget? glassAppBar;
+    if (appBar != null) {
+      final theme = Theme.of(context);
+      glassAppBar = LiquidGlassHeader(
+        showBottomHairline: true,
+        child: Theme(
+          data: theme.copyWith(
+            appBarTheme: theme.appBarTheme.copyWith(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+            ),
+          ),
+          child: appBar!,
+        ),
+      );
+    }
+
     return Material(
       color: backgroundColor,
       child: ScaffoldLayout(
         fab: fab,
-        appBar: appBar,
+        appBar: glassAppBar,
         body: body,
       ),
     );

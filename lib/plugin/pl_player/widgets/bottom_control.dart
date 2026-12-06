@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/audio_video_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/pages/video/controller.dart';
@@ -18,6 +19,7 @@ class BottomControl extends StatelessWidget {
     required this.controller,
     required this.buildBottomControl,
     required this.videoDetailController,
+    this.backdropKey,
   });
 
   final double maxWidth;
@@ -26,6 +28,7 @@ class BottomControl extends StatelessWidget {
   final PlPlayerController controller;
   final ValueGetter<Widget> buildBottomControl;
   final VideoDetailController videoDetailController;
+  final BackdropKey? backdropKey;
 
   void onDragStart(ThumbDragDetails duration) {
     feedBack();
@@ -74,8 +77,8 @@ class BottomControl extends StatelessWidget {
     final primary = colorScheme.isLight
         ? colorScheme.inversePrimary
         : colorScheme.primary;
-    final thumbGlowColor = primary.withAlpha(80);
-    final bufferedBarColor = primary.withValues(alpha: 0.4);
+    final thumbGlowColor = primary.withValues(alpha: 0.42);
+    final bufferedBarColor = Colors.white.withValues(alpha: 0.34);
 
     final enableHover =
         PlatformUtils.isDesktop &&
@@ -83,12 +86,12 @@ class BottomControl extends StatelessWidget {
         !controller.isFileSource;
 
     return Padding(
-      padding: const .symmetric(horizontal: 10, vertical: 12),
+      padding: const .symmetric(horizontal: 10, vertical: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 7),
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
             child: Obx(
               () => Offstage(
                 offstage: !controller.showControls.value,
@@ -102,13 +105,13 @@ class BottomControl extends StatelessWidget {
                         buffered: controller.buffered.value,
                         total: controller.duration.value,
                         progressBarColor: primary,
-                        baseBarColor: const Color(0x33FFFFFF),
+                        baseBarColor: const Color(0x42FFFFFF),
                         bufferedBarColor: bufferedBarColor,
-                        thumbColor: primary,
+                        thumbColor: Colors.white,
                         thumbGlowColor: thumbGlowColor,
-                        barHeight: 3.5,
+                        barHeight: 4.0,
                         thumbRadius: 7,
-                        thumbGlowRadius: 25,
+                        thumbGlowRadius: 24,
                         onDragStart: onDragStart,
                         onDragUpdate: onDragUpdate,
                         onSeek: onSeek,
@@ -121,7 +124,7 @@ class BottomControl extends StatelessWidget {
                       Positioned(
                         left: 0,
                         right: 0,
-                        bottom: 5.25,
+                        bottom: 5.0,
                         child: SegmentProgressBar(
                           segments: videoDetailController.segmentProgressList,
                         ),
@@ -130,7 +133,7 @@ class BottomControl extends StatelessWidget {
                         videoDetailController.viewPointList.isNotEmpty &&
                         videoDetailController.showVP.value)
                       Padding(
-                        padding: const .only(bottom: 8.75),
+                        padding: const .only(bottom: 9.0),
                         child: ViewPointSegmentProgressBar(
                           segments: videoDetailController.viewPointList,
                           onSeek: PlatformUtils.isDesktop
@@ -147,7 +150,17 @@ class BottomControl extends StatelessWidget {
               ),
             ),
           ),
-          buildBottomControl(),
+          Obx(
+            () => LiquidGlassSurface(
+              variant: LiquidGlassVariant.clear,
+              borderRadius: const BorderRadius.all(Radius.circular(20)),
+              backdropKey: backdropKey,
+              enableBlur: controller.showControls.value,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              showShadow: true,
+              child: buildBottomControl(),
+            ),
+          ),
         ],
       ),
     );

@@ -1,4 +1,6 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:material_ui/material_ui.dart';
 
 class CustomToast extends StatelessWidget {
@@ -11,53 +13,61 @@ class CustomToast extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
-    return Container(
+    final pill = LiquidGlassPill(
+      variant: LiquidGlassVariant.prominent,
       margin: .only(
         bottom: MediaQuery.viewPaddingOf(context).bottom + 30,
       ),
-      padding: const .symmetric(horizontal: 17, vertical: 10),
-      decoration: BoxDecoration(
-        color: colorScheme.primaryContainer.withValues(alpha: toastOpacity),
-        borderRadius: const .all(.circular(20)),
-      ),
+      padding: const .symmetric(horizontal: 18, vertical: 10),
+      showShadow: true,
       child: Text(
         msg,
         style: TextStyle(
-          fontSize: 13,
-          color: colorScheme.onPrimaryContainer,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+          color: colorScheme.onSurface,
         ),
       ),
     );
+    if (toastOpacity < 0.99) {
+      return Opacity(
+        opacity: toastOpacity.clamp(0.15, 1.0),
+        child: pill,
+      );
+    }
+    return pill;
   }
 }
 
 class LoadingWidget extends StatelessWidget {
   const LoadingWidget(this.msg, {super.key});
 
-  ///loading msg
+  /// loading msg
   final String msg;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onSurfaceVariant = theme.colorScheme.onSurfaceVariant;
-    return Container(
-      padding: const .symmetric(horizontal: 30, vertical: 20),
-      decoration: BoxDecoration(
-        color: theme.dialogTheme.backgroundColor,
-        borderRadius: const .all(.circular(15)),
-      ),
+    final colorScheme = ColorScheme.of(context);
+    return LiquidGlassModalContainer(
+      variant: LiquidGlassVariant.prominent,
+      borderRadius: const .all(.circular(22)),
+      padding: const .symmetric(horizontal: 28, vertical: 22),
       child: Column(
-        spacing: 20,
+        spacing: 14,
         mainAxisSize: .min,
         children: [
-          //loading animation
-          CircularProgressIndicator(
-            strokeWidth: 3,
-            valueColor: AlwaysStoppedAnimation(onSurfaceVariant),
+          CupertinoActivityIndicator(
+            radius: 13,
+            color: colorScheme.onSurface,
           ),
-          //msg
-          Text(msg, style: TextStyle(color: onSurfaceVariant)),
+          Text(
+            msg,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: colorScheme.onSurface,
+            ),
+          ),
         ],
       ),
     );
@@ -71,24 +81,38 @@ class NotifyWarning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onSurfaceVariant = theme.colorScheme.onSurfaceVariant;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: const .all(.circular(8)),
-        color: theme.dialogTheme.backgroundColor,
-      ),
-      padding: const .symmetric(horizontal: 20, vertical: 10),
+    final colorScheme = ColorScheme.of(context);
+    const amber = Color(0xFFFF9F0A);
+    return LiquidGlassModalContainer(
+      variant: LiquidGlassVariant.prominent,
+      borderRadius: const .all(.circular(20)),
+      padding: const .symmetric(horizontal: 22, vertical: 14),
       child: Column(
-        spacing: 5,
+        spacing: 8,
         mainAxisSize: .min,
         children: [
-          Icon(
-            Icons.warning_amber_rounded,
-            size: 22,
-            color: onSurfaceVariant,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: amber.withValues(alpha: 0.16),
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(7),
+              child: Icon(
+                Icons.warning_amber_rounded,
+                size: 22,
+                color: amber,
+              ),
+            ),
           ),
-          Text(msg, style: TextStyle(color: onSurfaceVariant)),
+          Text(
+            msg,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: colorScheme.onSurface,
+            ),
+          ),
         ],
       ),
     );

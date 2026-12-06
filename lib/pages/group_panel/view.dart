@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/member.dart';
@@ -126,10 +127,14 @@ class _GroupPanelState extends State<GroupPanel> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final glass = LiquidGlassTheme.of(context);
     return Column(
       crossAxisAlignment: .end,
       children: [
+        const SizedBox(height: 8),
+        const LiquidGlassDragHandle(),
         AppBar(
+          primary: false,
           backgroundColor: Colors.transparent,
           leading: IconButton(
             tooltip: '关闭',
@@ -153,10 +158,16 @@ class _GroupPanelState extends State<GroupPanel> {
             const SizedBox(width: 16),
           ],
         ),
+        Divider(
+          height: 0.6,
+          thickness: 0.6,
+          color: glass.hairlineColor,
+        ),
         Expanded(child: _buildBody),
         Divider(
-          height: 1,
-          color: theme.disabledColor.withValues(alpha: 0.08),
+          height: 0.6,
+          thickness: 0.6,
+          color: glass.hairlineColor,
         ),
         Padding(
           padding: .only(

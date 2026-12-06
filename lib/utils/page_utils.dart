@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/fractionally_sized_box.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/gallery_viewer.dart';
 import 'package:PiliPlus/common/widgets/image_viewer/hero_dialog_route.dart';
 import 'package:PiliPlus/grpc/im.dart';
@@ -466,19 +467,35 @@ abstract final class PageUtils {
     if (!context.mounted) {
       return null;
     }
+    final effectiveTheme = child is Theme ? child.data : Theme.of(context);
+    final effectiveChild = child is Theme ? child.child : child;
     return Get.key.currentState!.push(
       PublishRoute(
+        barrierColor: const Color(0x58000000),
         pageBuilder: (context, animation, secondaryAnimation) {
           final isPortrait = MediaQuery.isPortraitOf(context);
-          return SafeArea(
-            child: CustomFractionallySizedBox(
-              maxWidth: maxWidth,
-              widthFactor: isPortrait ? 1.0 : 0.5,
-              heightFactor: isPortrait ? 0.7 : 1.0,
-              alignment: isPortrait ? .bottomCenter : .centerRight,
-              child: Padding(
-                padding: isPortrait ? padding?.call() ?? .zero : .zero,
-                child: child,
+          final extraPadding = isPortrait
+              ? (padding?.call() ?? EdgeInsets.zero)
+              : EdgeInsets.zero;
+          return Theme(
+            data: effectiveTheme,
+            child: SafeArea(
+              child: CustomFractionallySizedBox(
+                maxWidth: maxWidth,
+                widthFactor: isPortrait ? 1.0 : 0.5,
+                heightFactor: isPortrait ? 0.7 : 1.0,
+                alignment: isPortrait ? .bottomCenter : .centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.all(10) + extraPadding,
+                  child: LiquidGlassModalContainer(
+                    variant: LiquidGlassVariant.regular,
+                    borderRadius: const BorderRadius.all(Radius.circular(26)),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: effectiveChild,
+                    ),
+                  ),
+                ),
               ),
             ),
           );
@@ -493,7 +510,7 @@ abstract final class PageUtils {
               Tween<Offset>(
                 begin: begin,
                 end: Offset.zero,
-              ).chain(CurveTween(curve: Curves.easeInOut)),
+              ).chain(CurveTween(curve: LiquidGlassMotion.fluidCurve)),
             ),
             child: child,
           );

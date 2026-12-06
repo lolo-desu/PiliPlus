@@ -98,6 +98,13 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
     switch (widget.descPosType) {
       case DescPosType.subtitle:
         subtitle = desc;
+        trailing = Icon(
+          Icons.unfold_more_rounded,
+          size: 18,
+          color: widget.enabled
+              ? theme.colorScheme.outline.withValues(alpha: 0.8)
+              : theme.disabledColor,
+        );
       case DescPosType.title:
         title = Row(
           spacing: 12,
@@ -111,10 +118,26 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
       dense: widget.dense,
       safeArea: widget.safeArea,
       enabled: widget.enabled,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       onTapUp: (details) => _showButtonMenu(details, value),
-      leading: widget.leading,
+      leading: widget.leading != null
+          ? IconTheme.merge(
+              data: IconThemeData(
+                size: 21,
+                color: widget.enabled
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.disabledColor,
+              ),
+              child: widget.leading!,
+            )
+          : null,
       title: title,
-      titleTextStyle: widget.titleStyle ?? theme.textTheme.titleMedium,
+      titleTextStyle:
+          widget.titleStyle ??
+          theme.textTheme.titleMedium?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+          ),
       subtitle: subtitle,
       trailing: trailing,
     );

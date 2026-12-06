@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/pages/common/common_page.dart';
@@ -40,12 +41,14 @@ class _HomePageState extends CommonPageState<HomePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final showTopBar =
+        !_mainController.useSideBar && MediaQuery.isPortraitOf(context);
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
       tabBar = Padding(
-        padding: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.only(top: 4, bottom: 4),
         child: SizedBox(
-          height: 42,
+          height: 40,
           width: double.infinity,
           child: TabBar(
             controller: _homeController.tabController,
@@ -53,7 +56,6 @@ class _HomePageState extends CommonPageState<HomePage>
             isScrollable: true,
             dividerColor: Colors.transparent,
             dividerHeight: 0,
-            splashBorderRadius: Style.mdRadius,
             tabAlignment: TabAlignment.center,
             onTap: (_) {
               feedBack();
@@ -67,7 +69,7 @@ class _HomePageState extends CommonPageState<HomePage>
       if (_homeController.hideTopBar &&
           _mainController.barHideType == .instant) {
         tabBar = Material(
-          color: _colorScheme.surface,
+          type: .transparency,
           child: tabBar,
         );
       }
@@ -76,9 +78,17 @@ class _HomePageState extends CommonPageState<HomePage>
     }
     return Column(
       children: [
-        if (!_mainController.useSideBar && MediaQuery.isPortraitOf(context))
-          customAppBar(),
-        tabBar,
+        LiquidGlassHeader(
+          variant: LiquidGlassVariant.regular,
+          showBottomHairline: _homeController.tabs.length > 1 || showTopBar,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showTopBar) customAppBar(),
+              tabBar,
+            ],
+          ),
+        ),
         Expanded(
           child: onBuild(
             tabBarView(
@@ -92,11 +102,11 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget customAppBar() {
-    const padding = EdgeInsets.fromLTRB(14, 6, 14, 0);
+    const padding = EdgeInsets.fromLTRB(14, 6, 14, 2);
     final child = Row(
       children: [
         searchBar(),
-        const SizedBox(width: 4),
+        const SizedBox(width: 8),
         msgBadge(_mainController),
         const SizedBox(width: 8),
         userAvatar(colorScheme: _colorScheme, mainController: _mainController),
@@ -143,47 +153,43 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget searchBar() {
-    const borderRadius = BorderRadius.all(Radius.circular(25));
     return Expanded(
-      child: SizedBox(
-        height: 44,
-        child: Material(
-          borderRadius: borderRadius,
-          color: _colorScheme.onSecondaryContainer.withValues(alpha: 0.05),
-          child: InkWell(
-            borderRadius: borderRadius,
-            splashColor: _colorScheme.primaryContainer.withValues(
-              alpha: 0.3,
+      child: LiquidGlassPill(
+        variant: LiquidGlassVariant.prominent,
+        height: 42,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        enableBlur: false,
+        showShadow: false,
+        onTap: () => Get.toNamed(
+          '/search',
+          parameters: _homeController.enableSearchWord
+              ? {'hintText': _homeController.defaultSearch.value}
+              : null,
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.search_rounded,
+              size: 20,
+              color: _colorScheme.onSurfaceVariant,
+              semanticLabel: '搜索',
             ),
-            onTap: () => Get.toNamed(
-              '/search',
-              parameters: _homeController.enableSearchWord
-                  ? {'hintText': _homeController.defaultSearch.value}
-                  : null,
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 14),
-                Icon(
-                  Icons.search_outlined,
-                  color: _colorScheme.onSecondaryContainer,
-                  semanticLabel: '搜索',
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Obx(
-                    () => Text(
-                      _homeController.defaultSearch.value,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _colorScheme.outline),
-                    ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Obx(
+                () => Text(
+                  _homeController.defaultSearch.value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: _colorScheme.outline,
                   ),
                 ),
-                const SizedBox(width: 5),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(width: 4),
+          ],
         ),
       ),
     );
@@ -199,67 +205,71 @@ Widget userAvatar({
     child: Obx(
       () {
         if (mainController.accountService.isLogin.value) {
-          return Stack(
-            clipBehavior: .none,
-            children: [
-              NetworkImgLayer(
-                type: .avatar,
-                width: 34,
-                height: 34,
-                src: mainController.accountService.face.value,
-              ),
-              Positioned.fill(
-                child: Material(
-                  type: .transparency,
-                  child: InkWell(
+          return Builder(
+            builder: (context) {
+              final glass = LiquidGlassTheme.of(context);
+              return Stack(
+                clipBehavior: .none,
+                children: [
+                  LiquidGlassSurface(
+                    variant: LiquidGlassVariant.subtle,
+                    isCapsule: true,
+                    width: 38,
+                    height: 38,
+                    padding: const EdgeInsets.all(2),
+                    enableBlur: false,
+                    showShadow: false,
                     onTap: mainController.toMinePage,
-                    splashColor: colorScheme.primaryContainer.withValues(
-                      alpha: 0.3,
+                    child: Center(
+                      child: NetworkImgLayer(
+                        type: .avatar,
+                        width: 34,
+                        height: 34,
+                        src: mainController.accountService.face.value,
+                      ),
                     ),
-                    customBorder: const CircleBorder(),
                   ),
-                ),
-              ),
-              Positioned(
-                right: -4,
-                bottom: -4,
-                child: Obx(
-                  () => MineController.anonymity.value
-                      ? IgnorePointer(
-                          child: Container(
-                            padding: const .all(2),
-                            decoration: BoxDecoration(
-                              shape: .circle,
-                              color: colorScheme.secondaryContainer,
-                            ),
-                            child: Icon(
-                              size: 14,
-                              MdiIcons.incognito,
-                              color: colorScheme.onSecondaryContainer,
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ],
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: Obx(
+                      () => MineController.anonymity.value
+                          ? IgnorePointer(
+                              child: Container(
+                                padding: const .all(2.5),
+                                decoration: BoxDecoration(
+                                  shape: .circle,
+                                  color: colorScheme.secondaryContainer,
+                                  border: Border.all(
+                                    color: glass.cardBorderColor,
+                                    width: 0.75,
+                                  ),
+                                ),
+                                child: Icon(
+                                  size: 13,
+                                  MdiIcons.incognito,
+                                  color: colorScheme.onSecondaryContainer,
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                ],
+              );
+            },
           );
         }
-        return SizedBox(
-          width: 38,
-          height: 38,
-          child: IconButton(
-            tooltip: '点击登录',
-            style: IconButton.styleFrom(
-              padding: .zero,
-              backgroundColor: colorScheme.onInverseSurface,
-            ),
-            onPressed: mainController.toMinePage,
-            icon: Icon(
-              Icons.person_rounded,
-              size: 22,
-              color: colorScheme.primary,
-            ),
+        return LiquidGlassIconButton(
+          size: 38,
+          variant: LiquidGlassVariant.subtle,
+          enableBlur: false,
+          tooltip: '点击登录',
+          onPressed: mainController.toMinePage,
+          icon: Icon(
+            Icons.person_rounded,
+            size: 20,
+            color: colorScheme.primary,
           ),
         );
       },
@@ -273,22 +283,25 @@ Widget msgBadge(MainController mainController) {
       if (mainController.accountService.isLogin.value) {
         final count = mainController.msgUnReadCount.value;
         final isNumBadge = mainController.msgBadgeMode == .number;
-        return IconButton(
-          tooltip: '消息',
-          onPressed: () {
-            mainController
-              ..clearUnreadMsg()
-              ..lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
-            Get.toNamed('/whisper');
-          },
-          icon: Badge(
-            isLabelVisible:
-                mainController.msgBadgeMode != .hidden && count != null,
-            alignment: isNumBadge
-                ? const Alignment(0.0, -0.85)
-                : const Alignment(1.0, -0.85),
-            label: isNumBadge && count != null ? Text(count) : null,
-            child: const Icon(Icons.notifications_none),
+        return Badge(
+          isLabelVisible:
+              mainController.msgBadgeMode != .hidden && count != null,
+          alignment: isNumBadge
+              ? const Alignment(0.55, -0.85)
+              : const Alignment(0.85, -0.85),
+          label: isNumBadge && count != null ? Text(count) : null,
+          child: LiquidGlassIconButton(
+            size: 38,
+            variant: LiquidGlassVariant.subtle,
+            enableBlur: false,
+            tooltip: '消息',
+            onPressed: () {
+              mainController
+                ..clearUnreadMsg()
+                ..lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
+              Get.toNamed('/whisper');
+            },
+            icon: const Icon(Icons.notifications_none_rounded, size: 20),
           ),
         );
       }

@@ -39,20 +39,36 @@ class _NormalItemState extends State<NormalItem> {
         text,
         style: theme.textTheme.labelMedium!.copyWith(
           color: theme.colorScheme.outline,
+          height: 1.3,
         ),
       );
     }
     return ListTile(
-      contentPadding: widget.contentPadding,
+      contentPadding:
+          widget.contentPadding ??
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       onTap: widget.onTap == null
           ? null
           : () => widget.onTap!(context, refresh),
       title: Text(
         widget.title ?? widget.getTitle!(),
-        style: widget.titleStyle ?? theme.textTheme.titleMedium!,
+        style:
+            widget.titleStyle ??
+            theme.textTheme.titleMedium!.copyWith(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+            ),
       ),
       subtitle: subtitle,
-      leading: widget.leading,
+      leading: widget.leading != null
+          ? IconTheme.merge(
+              data: IconThemeData(
+                size: 21,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              child: widget.leading!,
+            )
+          : null,
       trailing: widget.getTrailing?.call(theme),
     );
   }

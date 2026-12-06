@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/flutter/live_list_view.dart';
 import 'package:PiliPlus/common/widgets/flutter/popup_menu.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show platformClampingPhysics;
@@ -34,8 +35,12 @@ class LiveRoomChatPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     late final bg = isPP
-        ? Colors.black.withValues(alpha: 0.4)
-        : const Color(0x15FFFFFF);
+        ? const Color(0x6B121318)
+        : const Color(0x1EFFFFFF);
+    late final bubbleBorder = Border.all(
+      color: Colors.white.withValues(alpha: isPP ? 0.14 : 0.10),
+      width: 0.5,
+    );
     late final nameColor = isPP
         ? Colors.white.withValues(alpha: 0.9)
         : Colors.white.withValues(alpha: 0.6);
@@ -88,6 +93,7 @@ class LiveRoomChatPanel extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: bg,
                           borderRadius: const .all(.circular(14)),
+                          border: bubbleBorder,
                         ),
                         child: Text.rich(
                           TextSpan(
@@ -183,44 +189,38 @@ class LiveRoomChatPanel extends StatelessWidget {
             top: 12,
             right: 12,
             child: Obx(() {
-              final isEmpty = liveRoomController.superChatMsg.isEmpty;
-              return AnimatedOpacity(
-                opacity: isEmpty ? 0 : 1,
-                duration: const Duration(milliseconds: 120),
-                child: GestureDetector(
-                  onTap: isEmpty
-                      ? null
-                      : () => liveRoomController.pageController?.animateToPage(
-                          1,
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeInOut,
-                        ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: const BorderRadius.all(Radius.circular(8)),
-                      color: const Color(0x2FFFFFFF),
-                      border: Border.all(color: Colors.white24, width: 0.7),
+              final count = liveRoomController.superChatMsg.length;
+              return GatedFadeOverlay(
+                visible: count > 0,
+                ignoring: false,
+                duration: const Duration(milliseconds: 140),
+                child: LiquidGlassPill(
+                  variant: LiquidGlassVariant.clear,
+                  padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+                  onTap: () => liveRoomController.pageController?.animateToPage(
+                    1,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeInOut,
+                  ),
+                  child: Text.rich(
+                    style: const TextStyle(
+                      color: Colors.white,
+                      height: 1,
+                      fontWeight: FontWeight.w500,
                     ),
-                    padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
-                    child: Text.rich(
-                      style: const TextStyle(color: Colors.white, height: 1),
-                      strutStyle: const StrutStyle(height: 1, leading: 0),
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text:
-                                'SC(${liveRoomController.superChatMsg.length})',
+                    strutStyle: const StrutStyle(height: 1, leading: 0),
+                    TextSpan(
+                      children: [
+                        TextSpan(text: 'SC($count)'),
+                        const WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Icon(
+                            size: 18,
+                            Icons.keyboard_arrow_right,
+                            color: Colors.white,
                           ),
-                          const WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Icon(
-                              size: 18,
-                              Icons.keyboard_arrow_right,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -232,11 +232,32 @@ class LiveRoomChatPanel extends StatelessWidget {
               ? Positioned(
                   right: 12,
                   bottom: 0,
-                  child: ElevatedButton.icon(
-                    style: const ButtonStyle(visualDensity: .comfortable),
-                    icon: const Icon(Icons.arrow_downward_rounded, size: 20),
-                    label: const Text('回到底部'),
-                    onPressed: liveRoomController.handleJumpToBottom,
+                  child: LiquidGlassPill(
+                    variant: LiquidGlassVariant.clear,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    onTap: liveRoomController.handleJumpToBottom,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 5,
+                      children: [
+                        Icon(
+                          Icons.arrow_downward_rounded,
+                          size: 17,
+                          color: Colors.white,
+                        ),
+                        Text(
+                          '回到底部',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : const SizedBox.shrink(),

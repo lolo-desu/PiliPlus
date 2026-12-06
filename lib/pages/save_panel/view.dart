@@ -1,7 +1,7 @@
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/constants.dart';
 import 'package:PiliPlus/common/style.dart';
-import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show ReplyInfo;
@@ -555,62 +555,56 @@ class _SavePanelState extends State<SavePanel> {
           left: 0,
           right: 0,
           bottom: 0,
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: .topCenter,
-                end: .bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.black54,
-                ],
-              ),
-            ),
+          child: MediaDimmingScrim(
+            isTop: false,
+            maxAlpha: 0.42,
             child: Padding(
               padding: EdgeInsets.only(
                 left: padding.left,
                 right: padding.right,
-                bottom: 25 + padding.bottom,
+                top: 16,
+                bottom: 22 + padding.bottom,
               ),
-              child: Row(
-                spacing: 40,
-                mainAxisAlignment: .center,
-                children: [
-                  iconButton(
-                    size: 42,
-                    tooltip: '关闭',
-                    icon: const Icon(Icons.clear),
-                    onPressed: Get.back,
-                    bgColor: colorScheme.onInverseSurface,
-                    iconColor: colorScheme.onSurfaceVariant,
+              child: Center(
+                child: LiquidGlassPill(
+                  variant: LiquidGlassVariant.clear,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
                   ),
-                  iconButton(
-                    size: 42,
-                    tooltip: showBottom ? '隐藏' : '显示',
-                    context: context,
-                    icon: showBottom
-                        ? const Icon(Icons.visibility_off)
-                        : const Icon(Icons.visibility),
-                    onPressed: () => setState(() {
-                      showBottom = !showBottom;
-                    }),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 12,
+                    children: [
+                      IconButton(
+                        tooltip: '关闭',
+                        icon: const Icon(Icons.clear, color: Colors.white),
+                        onPressed: Get.back,
+                      ),
+                      IconButton(
+                        tooltip: showBottom ? '隐藏' : '显示',
+                        icon: Icon(
+                          showBottom ? Icons.visibility_off : Icons.visibility,
+                          color: Colors.white,
+                        ),
+                        onPressed: () => setState(() {
+                          showBottom = !showBottom;
+                        }),
+                      ),
+                      if (PlatformUtils.isMobile)
+                        IconButton(
+                          tooltip: '分享',
+                          icon: const Icon(Icons.share, color: Colors.white),
+                          onPressed: () => _onSaveOrSharePic(true),
+                        ),
+                      IconButton(
+                        tooltip: '保存',
+                        icon: const Icon(Icons.save_alt, color: Colors.white),
+                        onPressed: _onSaveOrSharePic,
+                      ),
+                    ],
                   ),
-                  if (PlatformUtils.isMobile)
-                    iconButton(
-                      size: 42,
-                      tooltip: '分享',
-                      context: context,
-                      icon: const Icon(Icons.share),
-                      onPressed: () => _onSaveOrSharePic(true),
-                    ),
-                  iconButton(
-                    size: 42,
-                    tooltip: '保存',
-                    context: context,
-                    icon: const Icon(Icons.save_alt),
-                    onPressed: _onSaveOrSharePic,
-                  ),
-                ],
+                ),
               ),
             ),
           ),

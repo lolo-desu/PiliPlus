@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/button/more_btn.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -103,54 +104,69 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
                           const SizedBox(width: 16),
                           Text(
                             '追番时间表',
-                            style: theme.textTheme.titleMedium,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 12),
                           Expanded(
-                            child: TabBar(
-                              isScrollable: true,
-                              tabAlignment: TabAlignment.start,
-                              dividerHeight: 0,
-                              overlayColor: const WidgetStatePropertyAll(
-                                Colors.transparent,
-                              ),
-                              splashFactory: NoSplash.splashFactory,
-                              padding: const EdgeInsets.only(right: 10),
-                              indicatorPadding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 10,
-                              ),
-                              indicator: BoxDecoration(
-                                color: theme.colorScheme.secondaryContainer,
-                                borderRadius: const BorderRadius.all(
-                                  Radius.circular(20),
+                            child: SizedBox(
+                              height: 40,
+                              child: TabBar(
+                                isScrollable: true,
+                                tabAlignment: TabAlignment.start,
+                                dividerHeight: 0,
+                                overlayColor: const WidgetStatePropertyAll(
+                                  Colors.transparent,
                                 ),
-                              ),
-                              indicatorSize: TabBarIndicatorSize.tab,
-                              labelColor:
-                                  theme.colorScheme.onSecondaryContainer,
-                              labelStyle:
-                                  TabBarTheme.of(
+                                splashFactory: NoSplash.splashFactory,
+                                padding: const EdgeInsets.only(right: 10),
+                                indicator: LiquidGlassTabIndicator(
+                                  fillColor: LiquidGlassTheme.of(
                                     context,
-                                  ).labelStyle?.copyWith(fontSize: 14) ??
-                                  const TextStyle(fontSize: 14),
-                              dividerColor: Colors.transparent,
-                              tabs: response.map(
-                                (item) {
-                                  return Tab(
-                                    text:
-                                        '${item.date} ${item.isToday == 1 ? '今天' : '周${const [
-                                                '一',
-                                                '二',
-                                                '三',
-                                                '四',
-                                                '五',
-                                                '六',
-                                                '日',
-                                              ][item.dayOfWeek! - 1]}'}',
-                                  );
-                                },
-                              ).toList(),
+                                  ).pillActiveColor,
+                                  borderColor: LiquidGlassTheme.of(
+                                    context,
+                                  ).pillActiveBorderColor,
+                                  shadowColor:
+                                      theme.brightness == Brightness.dark
+                                      ? const Color(0x36000000)
+                                      : const Color(0x16000000),
+                                  insets: const EdgeInsets.symmetric(
+                                    horizontal: 2,
+                                    vertical: 5,
+                                  ),
+                                ),
+                                indicatorSize: TabBarIndicatorSize.tab,
+                                labelColor: theme.colorScheme.primary,
+                                unselectedLabelColor:
+                                    theme.colorScheme.onSurfaceVariant,
+                                labelStyle:
+                                    TabBarTheme.of(
+                                      context,
+                                    ).labelStyle?.copyWith(fontSize: 13.5) ??
+                                    const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                dividerColor: Colors.transparent,
+                                tabs: response.map(
+                                  (item) {
+                                    return Tab(
+                                      text:
+                                          '${item.date} ${item.isToday == 1 ? '今天' : '周${const [
+                                                  '一',
+                                                  '二',
+                                                  '三',
+                                                  '四',
+                                                  '五',
+                                                  '六',
+                                                  '日',
+                                                ][item.dayOfWeek! - 1]}'}',
+                                    );
+                                  },
+                                ).toList(),
+                              ),
                             ),
                           ),
                         ],
@@ -233,7 +249,9 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
         children: [
           Text(
             '推荐',
-            style: theme.textTheme.titleMedium,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
           moreTextButton(
             padding: const EdgeInsets.symmetric(vertical: 2),
@@ -353,25 +371,31 @@ class _PgcPageState extends State<PgcPage> with AutomaticKeepAliveClientMixin {
   );
 
   Widget _buildFollowTitle(ThemeData theme) => Padding(
-    padding: const EdgeInsets.only(left: 16),
+    padding: const EdgeInsets.only(left: 16, top: 6, bottom: 4),
     child: Row(
       children: [
         Obx(
           () => Text(
             '最近${widget.tabType == HomeTabType.bangumi ? '追番' : '追剧'}${controller.followCount.value == -1 ? '' : ' ${controller.followCount.value}'}',
-            style: theme.textTheme.titleMedium,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         const Spacer(),
-        IconButton(
+        LiquidGlassIconButton(
+          size: 32,
+          variant: LiquidGlassVariant.subtle,
+          enableBlur: false,
           tooltip: '刷新',
           onPressed: () => controller
             ..followPage = 1
             ..followEnd = false
             ..queryPgcFollow(),
-          icon: const Icon(
-            Icons.refresh,
-            size: 20,
+          icon: Icon(
+            Icons.refresh_rounded,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         Obx(

@@ -1,5 +1,6 @@
 import 'dart:async' show Completer;
 
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart';
 import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet_layout.dart';
 import 'package:get/get_core/src/get_main.dart';
@@ -51,6 +52,8 @@ class MiniScaffoldState extends State<MiniScaffold>
     bool? enableDrag,
     bool shouldDisposeAnimationController = true,
     double dragHeight = kBottomSheetDragHeight,
+    bool enableBackdropBlur = true,
+    BorderRadius? borderRadius,
   }) {
     final completer = Completer<void>();
     final bottomSheetKey = GlobalKey<StandardBottomSheetState>();
@@ -94,6 +97,8 @@ class MiniScaffoldState extends State<MiniScaffold>
       animationController: animationController,
       enableDrag: enableDrag ?? true,
       dragHeight: dragHeight,
+      enableBackdropBlur: enableBackdropBlur,
+      borderRadius: borderRadius,
       onClosing: () {
         if (_currentBottomSheet == null) {
           return;
@@ -141,6 +146,8 @@ class MiniScaffoldState extends State<MiniScaffold>
     AnimationController? transitionAnimationController,
     AnimationStyle? sheetAnimationStyle,
     double dragHeight = kBottomSheetDragHeight,
+    bool enableBackdropBlur = true,
+    BorderRadius? borderRadius,
   }) {
     _closeCurrentBottomSheet();
     final AnimationController controller =
@@ -157,6 +164,8 @@ class MiniScaffoldState extends State<MiniScaffold>
         constraints: constraints,
         enableDrag: enableDrag,
         dragHeight: dragHeight,
+        enableBackdropBlur: enableBackdropBlur,
+        borderRadius: borderRadius,
         shouldDisposeAnimationController: transitionAnimationController == null,
       );
     });
@@ -184,9 +193,13 @@ class _StandardBottomSheet extends StandardBottomSheet {
     super.constraints,
     super.onDispose,
     this.dragHeight = kBottomSheetDragHeight,
+    this.enableBackdropBlur = true,
+    this.borderRadius,
   });
 
   final double dragHeight;
+  final bool enableBackdropBlur;
+  final BorderRadius? borderRadius;
 
   @override
   StandardBottomSheetState<_StandardBottomSheet> createState() =>
@@ -206,6 +219,8 @@ class _StandardBottomSheetState
       builder: widget.builder,
       constraints: widget.constraints,
       dragHeight: widget.dragHeight,
+      enableBackdropBlur: widget.enableBackdropBlur,
+      borderRadius: widget.borderRadius,
     );
     if (widget.enableDrag) {
       return AnimatedBuilder(
@@ -223,7 +238,9 @@ class _StandardBottomSheetState
     return AnimatedBuilder(
       animation: widget.animationController,
       builder: (context, child) => Opacity(
-        opacity: widget.animationController.value,
+        opacity: LiquidGlassMotion.springCurve.transform(
+          widget.animationController.value,
+        ),
         child: child,
       ),
       child: child,

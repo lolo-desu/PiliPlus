@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/draggable_sheet/dyn.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
@@ -243,6 +244,15 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                 iconSize: 18,
                 padding: .zero,
                 iconColor: Colors.white,
+                color: const Color(0xD614151B),
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: const BorderRadius.all(Radius.circular(18)),
+                  side: BorderSide(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    width: 0.85,
+                  ),
+                ),
+                elevation: 12,
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     height: 35,
@@ -250,8 +260,11 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                     child: const Row(
                       spacing: 8,
                       children: [
-                        Icon(Icons.alt_route, size: 17),
-                        Text('切换路线', style: TextStyle(fontSize: 14)),
+                        Icon(Icons.alt_route, size: 17, color: Colors.white),
+                        Text(
+                          '切换路线',
+                          style: TextStyle(fontSize: 14, color: Colors.white),
+                        ),
                       ],
                     ),
                   ),
@@ -260,8 +273,11 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                     child: const Row(
                       spacing: 8,
                       children: [
-                        Icon(Icons.info_outline, size: 17),
-                        Text('播放信息', style: TextStyle(fontSize: 14)),
+                        Icon(Icons.info_outline, size: 17, color: Colors.white),
+                        Text(
+                          '播放信息',
+                          style: TextStyle(fontSize: 14, color: Colors.white),
+                        ),
                       ],
                     ),
                     onTap: () => HeaderControlState.showPlayerInfo(
@@ -275,10 +291,17 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                       child: Row(
                         spacing: 8,
                         children: [
-                          const Icon(Icons.volume_up, size: 17),
+                          const Icon(
+                            Icons.volume_up,
+                            size: 17,
+                            color: Colors.white,
+                          ),
                           Text(
                             '播放器音量: ${player.getProperty('volume').subLength(3)}%',
-                            style: const TextStyle(fontSize: 14),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Colors.white,
+                            ),
                           ),
                         ],
                       ),
@@ -327,18 +350,9 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
                 InkWell(
                   onTap: Get.back,
                   borderRadius: Style.bottomSheetRadius,
-                  child: SizedBox(
-                    height: 35,
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: colorScheme.outline,
-                          borderRadius: const .all(.circular(1.5)),
-                        ),
-                      ),
-                    ),
+                  child: const SizedBox(
+                    height: 32,
+                    child: LiquidGlassDragHandle(),
                   ),
                 ),
                 Expanded(

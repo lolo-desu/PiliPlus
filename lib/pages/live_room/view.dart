@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/extra_hittest_stack.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
@@ -663,6 +664,15 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         // ),
         PopupMenuButton(
           icon: const Icon(Icons.more_vert, size: 20),
+          color: const Color(0xD614151B),
+          shape: RoundedSuperellipseBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(18)),
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: 0.18),
+              width: 0.85,
+            ),
+          ),
+          elevation: 12,
           itemBuilder: (BuildContext context) {
             final liveUrl =
                 'https://live.bilibili.com/${liveController.roomId}';
@@ -851,139 +861,197 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   }
 
   Widget get _buildInputWidget {
-    final child = Container(
-      padding: .only(top: 5, left: 10, right: 10, bottom: padding.bottom),
-      height: 70 + padding.bottom,
-      decoration: const BoxDecoration(
-        borderRadius: .vertical(top: .circular(20)),
-        border: Border(top: BorderSide(color: Color(0x1AFFFFFF))),
-        color: Color(0x1AFFFFFF),
-      ),
-      child: GestureDetector(
-        onTap: liveController.onSendDanmaku,
-        behavior: .opaque,
-        child: Padding(
-          padding: const .only(top: 5, bottom: 10),
-          child: Align(
-            alignment: .topCenter,
-            child: Row(
-              spacing: 6,
-              children: [
-                Obx(
-                  () {
-                    final enableShowLiveDanmaku =
-                        plPlayerController.enableShowLiveDanmaku.value;
-                    return SizedBox(
+    const dockRadius = BorderRadius.vertical(top: Radius.circular(26));
+    final child = Builder(
+      builder: (context) {
+        final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
+        final dockContent = Container(
+          padding: .only(top: 5, left: 10, right: 10, bottom: padding.bottom),
+          height: 70 + padding.bottom,
+          decoration: BoxDecoration(
+            color: reduce ? const Color(0xD614151B) : const Color(0x66121318),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.white.withValues(alpha: 0.14),
+                Colors.transparent,
+              ],
+            ),
+            border: Border(
+              top: BorderSide(
+                color: Colors.white.withValues(alpha: 0.30),
+                width: 0.85,
+              ),
+            ),
+          ),
+          child: GestureDetector(
+            onTap: liveController.onSendDanmaku,
+            behavior: .opaque,
+            child: Padding(
+              padding: const .only(top: 5, bottom: 10),
+              child: Align(
+                alignment: .topCenter,
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    Obx(
+                      () {
+                        final enableShowLiveDanmaku =
+                            plPlayerController.enableShowLiveDanmaku.value;
+                        return SizedBox(
+                          width: 34,
+                          height: 34,
+                          child: IconButton(
+                            style: IconButton.styleFrom(padding: .zero),
+                            onPressed: liveController.toggleDanmaku,
+                            icon: enableShowLiveDanmaku
+                                ? const Icon(
+                                    size: 22,
+                                    CustomIcons.dm_on,
+                                    color: baseWhite,
+                                  )
+                                : const Icon(
+                                    size: 22,
+                                    CustomIcons.dm_off,
+                                    color: baseWhite,
+                                  ),
+                          ),
+                        );
+                      },
+                    ),
+                    ?medalBtn,
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: Colors.white.withValues(alpha: 0.10),
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(18),
+                            ),
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              width: 0.6,
+                            ),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          child: Text(
+                            '发送弹幕',
+                            style: TextStyle(
+                              color: baseWhite.withValues(alpha: 0.85),
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Builder(
+                      builder: (context) {
+                        final isLogin =
+                            kDebugMode || liveController.isMainLogin;
+                        final colorScheme = ColorScheme.of(context);
+                        return Material(
+                          type: MaterialType.transparency,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              InkWell(
+                                overlayColor: _overlayColor(colorScheme),
+                                customBorder: const CircleBorder(),
+                                onTap: isLogin
+                                    ? null
+                                    : liveController.toastNotLogin,
+                                onTapDown: isLogin
+                                    ? liveController.onLikeTapDown
+                                    : null,
+                                onTapUp: isLogin
+                                    ? liveController.onLikeTapUp
+                                    : null,
+                                onTapCancel: isLogin
+                                    ? liveController.onLikeTapUp
+                                    : null,
+                                child: const SizedBox.square(
+                                  dimension: 34,
+                                  child: Icon(
+                                    size: 22,
+                                    color: baseWhite,
+                                    Icons.thumb_up_off_alt,
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 30,
+                                top: -12,
+                                child: Obx(() {
+                                  final likeClickTime =
+                                      liveController.likeClickTime.value;
+                                  if (likeClickTime == 0) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 160),
+                                    transitionBuilder: (child, animation) {
+                                      return ScaleTransition(
+                                        scale: animation,
+                                        child: child,
+                                      );
+                                    },
+                                    child: Text(
+                                      key: ValueKey(likeClickTime),
+                                      'x$likeClickTime',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        color: colorScheme.isDark
+                                            ? colorScheme.primary
+                                            : colorScheme.inversePrimary,
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    SizedBox(
                       width: 34,
                       height: 34,
                       child: IconButton(
-                        style: IconButton.styleFrom(padding: .zero),
-                        onPressed: liveController.toggleDanmaku,
-                        icon: enableShowLiveDanmaku
-                            ? const Icon(
-                                size: 22,
-                                CustomIcons.dm_on,
-                                color: baseWhite,
-                              )
-                            : const Icon(
-                                size: 22,
-                                CustomIcons.dm_off,
-                                color: baseWhite,
-                              ),
+                        style: IconButton.styleFrom(padding: EdgeInsets.zero),
+                        onPressed: () => liveController.onSendDanmaku(true),
+                        icon: const Icon(
+                          size: 22,
+                          color: baseWhite,
+                          Icons.emoji_emotions_outlined,
+                        ),
                       ),
-                    );
-                  },
-                ),
-                ?medalBtn,
-                const Expanded(
-                  child: Text('发送弹幕', style: TextStyle(color: baseWhite)),
-                ),
-                Builder(
-                  builder: (context) {
-                    final isLogin = kDebugMode || liveController.isMainLogin;
-                    final colorScheme = ColorScheme.of(context);
-                    return Material(
-                      type: MaterialType.transparency,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          InkWell(
-                            overlayColor: _overlayColor(colorScheme),
-                            customBorder: const CircleBorder(),
-                            onTap: isLogin
-                                ? null
-                                : liveController.toastNotLogin,
-                            onTapDown: isLogin
-                                ? liveController.onLikeTapDown
-                                : null,
-                            onTapUp: isLogin
-                                ? liveController.onLikeTapUp
-                                : null,
-                            onTapCancel: isLogin
-                                ? liveController.onLikeTapUp
-                                : null,
-                            child: const SizedBox.square(
-                              dimension: 34,
-                              child: Icon(
-                                size: 22,
-                                color: baseWhite,
-                                Icons.thumb_up_off_alt,
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            left: 30,
-                            top: -12,
-                            child: Obx(() {
-                              final likeClickTime =
-                                  liveController.likeClickTime.value;
-                              if (likeClickTime == 0) {
-                                return const SizedBox.shrink();
-                              }
-                              return AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 160),
-                                transitionBuilder: (child, animation) {
-                                  return ScaleTransition(
-                                    scale: animation,
-                                    child: child,
-                                  );
-                                },
-                                child: Text(
-                                  key: ValueKey(likeClickTime),
-                                  'x$likeClickTime',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    color: colorScheme.isDark
-                                        ? colorScheme.primary
-                                        : colorScheme.inversePrimary,
-                                  ),
-                                ),
-                              );
-                            }),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                SizedBox(
-                  width: 34,
-                  height: 34,
-                  child: IconButton(
-                    style: IconButton.styleFrom(padding: EdgeInsets.zero),
-                    onPressed: () => liveController.onSendDanmaku(true),
-                    icon: const Icon(
-                      size: 22,
-                      color: baseWhite,
-                      Icons.emoji_emotions_outlined,
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+        return ClipRSuperellipse(
+          borderRadius: dockRadius,
+          child: reduce
+              ? dockContent
+              : BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: 18,
+                    sigmaY: 18,
+                    tileMode: TileMode.clamp,
+                  ),
+                  child: dockContent,
+                ),
+        );
+      },
     );
     if (liveController.showSuperChat) {
       return Stack(
@@ -995,7 +1063,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
             right: 0,
             child: Obx(
               () => _BorderIndicator(
-                radius: const Radius.circular(20),
+                radius: const Radius.circular(26),
                 isLeft: liveController.pageIndex.value == 0,
               ),
             ),
@@ -1097,8 +1165,8 @@ class _RenderBorderIndicator extends RenderBox {
         topRight: _isLeft ? .zero : _radius,
       ),
       textDirection: null,
-      top: const BorderSide(),
-      color: Colors.white38,
+      top: const BorderSide(width: 1.4),
+      color: const Color(0xA6FFFFFF),
     );
   }
 }

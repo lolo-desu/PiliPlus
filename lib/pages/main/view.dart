@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
@@ -168,40 +170,49 @@ class _MainAppState extends PopScopeState<MainApp>
           ),
         );
       } else if (_mainController.enableMYBar) {
-        bottomNav = Obx(
-          () => NavigationBar(
-            maintainBottomViewPadding: true,
-            onDestinationSelected: _mainController.setIndex,
-            selectedIndex: _mainController.selectedIndex.value,
-            destinations: _mainController.navigationBars
-                .map(
-                  (e) => NavigationDestination(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    selectedIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
+        bottomNav = _DockedGlassBottomBar(
+          child: Obx(
+            () => NavigationBar(
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              maintainBottomViewPadding: true,
+              onDestinationSelected: _mainController.setIndex,
+              selectedIndex: _mainController.selectedIndex.value,
+              destinations: _mainController.navigationBars
+                  .map(
+                    (e) => NavigationDestination(
+                      label: e.label,
+                      icon: _buildIcon(type: e),
+                      selectedIcon: _buildIcon(type: e, selected: true),
+                    ),
+                  )
+                  .toList(),
+            ),
           ),
         );
       } else {
-        bottomNav = Obx(
-          () => BottomNavigationBar(
-            currentIndex: _mainController.selectedIndex.value,
-            onTap: _mainController.setIndex,
-            iconSize: 16,
-            selectedFontSize: 12,
-            unselectedFontSize: 12,
-            type: .fixed,
-            items: _mainController.navigationBars
-                .map(
-                  (e) => BottomNavigationBarItem(
-                    label: e.label,
-                    icon: _buildIcon(type: e),
-                    activeIcon: _buildIcon(type: e, selected: true),
-                  ),
-                )
-                .toList(),
+        bottomNav = _DockedGlassBottomBar(
+          child: Obx(
+            () => BottomNavigationBar(
+              elevation: 0,
+              backgroundColor: Colors.transparent,
+              currentIndex: _mainController.selectedIndex.value,
+              onTap: _mainController.setIndex,
+              iconSize: 16,
+              selectedFontSize: 12,
+              unselectedFontSize: 12,
+              type: .fixed,
+              items: _mainController.navigationBars
+                  .map(
+                    (e) => BottomNavigationBarItem(
+                      label: e.label,
+                      icon: _buildIcon(type: e),
+                      activeIcon: _buildIcon(type: e, selected: true),
+                    ),
+                  )
+                  .toList(),
+            ),
           ),
         );
       }
@@ -221,8 +232,8 @@ class _MainAppState extends PopScopeState<MainApp>
         if (_mainController.showBottomBar case final showBottomBar?) {
           return Obx(
             () => AnimatedSlide(
-              curve: Curves.easeInOutCubicEmphasized,
-              duration: const Duration(milliseconds: 500),
+              curve: LiquidGlassMotion.fluidCurve,
+              duration: LiquidGlassMotion.spring,
               offset: Offset(0, showBottomBar.value ? 0 : 1),
               child: bottomNav,
             ),
@@ -238,79 +249,77 @@ class _MainAppState extends PopScopeState<MainApp>
     if (_mainController.navigationBars.length > 1) {
       if (MediaQuery.isTabletOf(context) && _mainController.optTabletNav) {
         return Padding(
-          padding: const .only(top: 25),
-          child: MediaQuery.removePadding(
-            context: context,
-            removeRight: true,
-            child: Obx(
-              () => DrawerTheme(
-                data: DrawerThemeData(
-                  width:
-                      (_mainController.hideSideBarLabel ? 80 : 130) +
-                      _padding.left,
-                ),
-                child: NavigationDrawer(
-                  /// apply `lib/scripts/navigation_drawer.patch`
-                  flex: 5,
-                  backgroundColor: Colors.transparent,
-                  onDestinationSelected: _mainController.setIndex,
-                  selectedIndex: _mainController.selectedIndex.value,
-                  header: Expanded(flex: 4, child: userAndSearchVertical()),
-                  tilePadding: const .symmetric(vertical: 5, horizontal: 12),
-                  indicatorShape: _mainController.hideSideBarLabel
-                      ? const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(12)),
-                        )
-                      : const RoundedRectangleBorder(
-                          borderRadius: .all(.circular(16)),
+          padding: const .only(top: 16),
+          child: Obx(
+            () => DrawerTheme(
+              data: DrawerThemeData(
+                width: _mainController.hideSideBarLabel ? 76 : 126,
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                surfaceTintColor: Colors.transparent,
+              ),
+              child: NavigationDrawer(
+                /// apply `lib/scripts/navigation_drawer.patch`
+                flex: 5,
+                elevation: 0,
+                backgroundColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                onDestinationSelected: _mainController.setIndex,
+                selectedIndex: _mainController.selectedIndex.value,
+                header: Expanded(flex: 4, child: userAndSearchVertical()),
+                tilePadding: const .symmetric(vertical: 5, horizontal: 10),
+                indicatorShape: const StadiumBorder(),
+                children: _mainController.navigationBars
+                    .map(
+                      (e) => NavigationDrawerDestination(
+                        label: _mainController.hideSideBarLabel
+                            ? Semantics(
+                                label: e.label,
+                                child: const SizedBox.shrink(),
+                              )
+                            : Text(e.label),
+                        icon: _buildIcon(type: e),
+                        selectedIcon: _buildIcon(
+                          type: e,
+                          selected: true,
                         ),
-                  children: _mainController.navigationBars
-                      .map(
-                        (e) => NavigationDrawerDestination(
-                          label: _mainController.hideSideBarLabel
-                              ? Semantics(
-                                  label: e.label,
-                                  child: const SizedBox.shrink(),
-                                )
-                              : Text(e.label),
-                          icon: _buildIcon(type: e),
-                          selectedIcon: _buildIcon(
-                            type: e,
-                            selected: true,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
+                      ),
+                    )
+                    .toList(),
               ),
             ),
           ),
         );
       }
-      return Obx(
-        () => NavigationRail(
-          groupAlignment: 0.5,
-          labelType: _mainController.hideSideBarLabel ? .none : .selected,
-          leading: userAndSearchVertical(),
-          backgroundColor: Colors.transparent,
-          onDestinationSelected: _mainController.setIndex,
-          selectedIndex: _mainController.selectedIndex.value,
-          destinations: _mainController.navigationBars
-              .map(
-                (e) => NavigationRailDestination(
-                  label: Text(e.label),
-                  icon: _buildIcon(type: e),
-                  selectedIcon: _buildIcon(type: e, selected: true),
-                ),
-              )
-              .toList(),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Obx(
+          () => NavigationRail(
+            groupAlignment: 0.5,
+            labelType: _mainController.hideSideBarLabel ? .none : .selected,
+            leading: userAndSearchVertical(),
+            backgroundColor: Colors.transparent,
+            onDestinationSelected: _mainController.setIndex,
+            selectedIndex: _mainController.selectedIndex.value,
+            destinations: _mainController.navigationBars
+                .map(
+                  (e) => NavigationRailDestination(
+                    label: Text(e.label),
+                    icon: _buildIcon(type: e),
+                    selectedIcon: _buildIcon(type: e, selected: true),
+                  ),
+                )
+                .toList(),
+          ),
         ),
       );
     }
-    return Container(
-      width: 80,
-      margin: .only(top: 12 + _padding.top, left: _padding.left),
-      child: userAndSearchVertical(),
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SizedBox(
+        width: 72,
+        child: userAndSearchVertical(),
+      ),
     );
   }
 
@@ -346,15 +355,24 @@ class _MainAppState extends PopScopeState<MainApp>
       }
       padding = _padding.copyWith(bottom: 0);
     } else {
-      sideBar = DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            right: BorderSide(
-              color: _colorScheme.outline.withValues(alpha: 0.06),
-            ),
-          ),
+      sideBar = LiquidGlassSurface(
+        variant: LiquidGlassVariant.regular,
+        borderRadius: const BorderRadius.all(Radius.circular(24)),
+        margin: EdgeInsets.fromLTRB(
+          8 + _padding.left,
+          8 + _padding.top,
+          4,
+          8 + _padding.bottom,
         ),
-        child: _sideBar(),
+        showShadow: true,
+        child: MediaQuery.removePadding(
+          context: context,
+          removeLeft: true,
+          removeTop: true,
+          removeBottom: true,
+          removeRight: true,
+          child: _sideBar(),
+        ),
       );
       padding = .only(top: _padding.top, right: _padding.right);
     }
@@ -419,5 +437,57 @@ class _MainAppState extends PopScopeState<MainApp>
         ),
       ],
     );
+  }
+}
+
+/// Frosted Liquid Glass docked bottom chrome container used when floatingNavBar
+/// is disabled. Mirrors [LiquidGlassHeader] with a crisp top hairline border.
+class _DockedGlassBottomBar extends StatelessWidget {
+  const _DockedGlassBottomBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = LiquidGlassTheme.of(context);
+    final spec = glass.regular;
+    final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
+    final fillColor = reduce ? spec.reducedFillColor : spec.fillColor;
+
+    Widget bar = DecoratedBox(
+      decoration: BoxDecoration(
+        color: fillColor,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            spec.topSheenColor.withValues(alpha: glass.isDark ? 0.08 : 0.30),
+            Colors.transparent,
+          ],
+        ),
+        border: Border(
+          top: BorderSide(
+            color: glass.hairlineColor,
+            width: 0.6,
+          ),
+        ),
+      ),
+      child: child,
+    );
+
+    if (!reduce) {
+      bar = ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(
+            sigmaX: spec.blurSigma,
+            sigmaY: spec.blurSigma,
+            tileMode: TileMode.clamp,
+          ),
+          child: bar,
+        ),
+      );
+    }
+
+    return bar;
   }
 }

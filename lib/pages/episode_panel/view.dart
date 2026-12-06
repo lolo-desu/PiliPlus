@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
@@ -49,12 +50,14 @@ class EpisodePanel extends CommonSlidePage {
     required this.type,
     this.episodeType,
     required this.isSidePanel,
+    this.isModal = false,
     required this.introController,
   });
 
   final EpisodeType type;
   final PgcEpisodeType? episodeType;
   final bool isSidePanel;
+  final bool isModal;
   final VoidCallback? onReverse;
   final CommonIntroController introController;
 
@@ -365,22 +368,27 @@ class _EpisodePanelState extends State<EpisodePanel>
 
   @override
   Widget buildPage() {
+    final glass = LiquidGlassTheme.of(context);
     final child = Column(
       children: [
-        _buildToolbar(),
+        if (!_isSidePanel) ...[
+          const SizedBox(height: 8),
+          const LiquidGlassDragHandle(),
+        ],
+        _buildToolbar(glass),
         if (_hasSections)
           TabBar(
-            dividerHeight: 1,
+            dividerHeight: 0.6,
             isScrollable: true,
             controller: _tabController,
             padding: const .only(right: 60),
             tabs: _sections.map((e) => Tab(text: e.title)).toList(),
-            dividerColor: colorScheme.outline.withValues(alpha: 0.1),
+            dividerColor: glass.hairlineColor,
           ),
         Expanded(child: enableSlide ? slideList() : buildList()),
       ],
     );
-    if (!_isSidePanel) {
+    if (!_isSidePanel && !widget.isModal) {
       return ColoredBox(color: colorScheme.surface, child: child);
     }
     return child;
@@ -763,12 +771,12 @@ class _EpisodePanelState extends State<EpisodePanel>
     },
   );
 
-  Widget _buildToolbar() => Container(
-    height: 45,
+  Widget _buildToolbar(LiquidGlassTheme glass) => Container(
+    height: 44,
     padding: .symmetric(horizontal: !_isSidePanel ? 14 : 6),
     decoration: BoxDecoration(
       border: Border(
-        bottom: BorderSide(color: colorScheme.outline.withValues(alpha: 0.1)),
+        bottom: BorderSide(color: glass.hairlineColor, width: 0.6),
       ),
     ),
     child: Row(

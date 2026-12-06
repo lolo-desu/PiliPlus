@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
@@ -84,51 +85,99 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  PreferredSizeWidget get _buildAppBar => AppBar(
-    shape: Border(
-      bottom: BorderSide(
-        color: theme.dividerColor.withValues(alpha: 0.08),
-        width: 1,
+  PreferredSizeWidget get _buildAppBar {
+    final glass = LiquidGlassTheme.of(context);
+    return AppBar(
+      shape: Border(
+        bottom: BorderSide(
+          color: glass.hairlineColor,
+          width: 0.6,
+        ),
       ),
-    ),
-    actions: [
-      Obx(
-        () => _searchController.showUidBtn.value
-            ? IconButton(
-                tooltip: 'UID搜索用户',
-                icon: const Icon(Icons.person_outline, size: 22),
-                onPressed: () => Get.toNamed(
-                  '/member?mid=${_searchController.controller.text}',
+      actions: [
+        Obx(
+          () => _searchController.showUidBtn.value
+              ? Padding(
+                  padding: const .only(right: 6),
+                  child: LiquidGlassIconButton(
+                    size: 36,
+                    variant: LiquidGlassVariant.subtle,
+                    enableBlur: false,
+                    tooltip: 'UID搜索用户',
+                    icon: const Icon(Icons.person_outline_rounded, size: 20),
+                    onPressed: () => Get.toNamed(
+                      '/member?mid=${_searchController.controller.text}',
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+        LiquidGlassIconButton(
+          size: 36,
+          variant: LiquidGlassVariant.subtle,
+          enableBlur: false,
+          tooltip: '清空',
+          icon: const Icon(Icons.close_rounded, size: 19),
+          onPressed: _searchController.onClear,
+        ),
+        const SizedBox(width: 6),
+        LiquidGlassIconButton(
+          size: 36,
+          variant: LiquidGlassVariant.prominent,
+          tintColor: theme.colorScheme.primary,
+          enableBlur: false,
+          tooltip: '搜索',
+          onPressed: _searchController.submit,
+          icon: Icon(
+            Icons.search_rounded,
+            size: 20,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        const SizedBox(width: 12),
+      ],
+      title: Padding(
+        padding: const .only(right: 8),
+        child: LiquidGlassPill(
+          variant: LiquidGlassVariant.prominent,
+          height: 40,
+          padding: const .symmetric(horizontal: 14),
+          enableBlur: false,
+          showShadow: false,
+          child: Row(
+            children: [
+              Icon(
+                Icons.search_rounded,
+                size: 18,
+                color: theme.colorScheme.outline,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextField(
+                  autofocus: true,
+                  focusNode: _searchController.searchFocusNode,
+                  controller: _searchController.controller,
+                  textInputAction: TextInputAction.search,
+                  onChanged: _searchController.onChange,
+                  style: const TextStyle(fontSize: 14.5),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
+                    contentPadding: const .symmetric(vertical: 8),
+                    hintText: _searchController.hintText ?? '搜索',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                  onSubmitted: (value) => _searchController.submit(),
                 ),
-              )
-            : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
       ),
-      IconButton(
-        tooltip: '清空',
-        icon: const Icon(Icons.clear, size: 22),
-        onPressed: _searchController.onClear,
-      ),
-      IconButton(
-        tooltip: '搜索',
-        onPressed: _searchController.submit,
-        icon: const Icon(Icons.search, size: 22),
-      ),
-      const SizedBox(width: 10),
-    ],
-    title: TextField(
-      autofocus: true,
-      focusNode: _searchController.searchFocusNode,
-      controller: _searchController.controller,
-      textInputAction: TextInputAction.search,
-      onChanged: _searchController.onChange,
-      decoration: InputDecoration(
-        visualDensity: .standard,
-        hintText: _searchController.hintText ?? '搜索',
-        border: InputBorder.none,
-      ),
-      onSubmitted: (value) => _searchController.submit(),
-    ),
-  );
+    );
+  }
 
   Widget _buildSearchSuggest() {
     return Obx(() {
@@ -353,16 +402,21 @@ class _SearchPageState extends State<SearchPage> {
                   addAutomaticKeepAlives: false,
                   addRepaintBoundaries: false,
                   childCount: list.length,
-                  (context, index) => SearchText(
-                    text: list[index],
-                    onTap: _searchController.onClickKeyword,
-                    onLongPress: _searchController.onLongSelect,
-                    height: 1,
-                    maxLines: 1,
-                    fontSize: 14,
-                    overflow: .ellipsis,
-                    padding: const .fromLTRB(11, 8, 11, 0),
-                  ),
+                  (context, index) {
+                    final glass = LiquidGlassTheme.of(context);
+                    return SearchText(
+                      text: list[index],
+                      onTap: _searchController.onClickKeyword,
+                      onLongPress: _searchController.onLongSelect,
+                      height: 1,
+                      maxLines: 1,
+                      fontSize: 13.5,
+                      overflow: .ellipsis,
+                      bgColor: glass.cardColor,
+                      borderRadius: const .all(.circular(999)),
+                      padding: const .fromLTRB(13, 8, 13, 0),
+                    );
+                  },
                 ),
               ),
             ],

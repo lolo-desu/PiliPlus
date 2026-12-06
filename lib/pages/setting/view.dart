@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/http/login.dart';
@@ -119,11 +120,13 @@ class _SettingPageState extends State<SettingPage> {
                 children: [
                   Expanded(
                     flex: 4,
-                    child: _buildList(theme),
-                  ),
-                  VerticalDivider(
-                    width: 1,
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
+                    child: LiquidGlassSurface(
+                      variant: LiquidGlassVariant.regular,
+                      borderRadius: const .all(.circular(22)),
+                      margin: const .fromLTRB(12, 6, 6, 12),
+                      showShadow: true,
+                      child: _buildList(theme, isSidebar: true),
+                    ),
                   ),
                   Expanded(
                     flex: 6,
@@ -162,56 +165,155 @@ class _SettingPageState extends State<SettingPage> {
     }
   }
 
-  Color? _getTileColor(ThemeData theme, SettingType type) {
-    if (_isPortrait) {
-      return null;
-    } else {
-      return type == _type ? theme.colorScheme.onInverseSurface : null;
-    }
-  }
-
-  Widget _buildList(ThemeData theme) {
-    final padding = MediaQuery.viewPaddingOf(context);
-    TextStyle titleStyle = theme.textTheme.titleMedium!;
-    TextStyle subTitleStyle = theme.textTheme.labelMedium!.copyWith(
+  Widget _buildCategoryTile(
+    ThemeData theme,
+    LiquidGlassTheme glass,
+    _SettingsModel item, {
+    required bool isSidebar,
+  }) {
+    final selected = !isSidebar ? false : item.type == _type;
+    final titleStyle = theme.textTheme.titleMedium!.copyWith(
+      fontSize: 15,
+      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      color: selected ? theme.colorScheme.primary : null,
+    );
+    final subTitleStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
     );
+    return ListTile(
+      contentPadding: const .symmetric(horizontal: 16, vertical: 2),
+      tileColor: selected ? glass.pillActiveColor : null,
+      onTap: () => _toPage(item.type),
+      leading: IconTheme(
+        data: IconThemeData(
+          size: 21,
+          color: selected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+        child: item.icon,
+      ),
+      title: Text(item.type.title, style: titleStyle),
+      subtitle: item.subtitle == null
+          ? null
+          : Text(item.subtitle!, style: subTitleStyle),
+      trailing: isSidebar
+          ? null
+          : Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: theme.colorScheme.outline.withValues(alpha: 0.7),
+            ),
+    );
+  }
+
+  Widget _buildList(ThemeData theme, {bool isSidebar = false}) {
+    final glass = LiquidGlassTheme.of(context);
+    final padding = MediaQuery.viewPaddingOf(context);
+    final titleStyle = theme.textTheme.titleMedium!.copyWith(
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
+    );
+    final primaryItems = _items.take(_items.length - 2).toList();
+    final webdavItem = _items[_items.length - 2];
+    final aboutItem = _items.last;
+
+    if (isSidebar) {
+      return ListView(
+        padding: EdgeInsets.fromLTRB(8, 10, 8, padding.bottom + 24),
+        children: [
+          _buildSearchItem(theme, isSidebar: true),
+          for (final item in primaryItems)
+            Padding(
+              padding: const .symmetric(vertical: 1),
+              child: _buildCategoryTile(theme, glass, item, isSidebar: true),
+            ),
+          Divider(height: 16, indent: 12, endIndent: 12, color: glass.hairlineColor),
+          _buildCategoryTile(theme, glass, webdavItem, isSidebar: true),
+          ListTile(
+            contentPadding: const .symmetric(horizontal: 16, vertical: 2),
+            onTap: () => LoginPageController.switchAccountDialog(context),
+            leading: Icon(
+              Icons.switch_account_outlined,
+              size: 21,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            title: Text('切换账号', style: titleStyle),
+          ),
+          Obx(
+            () => _noAccount.value
+                ? const SizedBox.shrink()
+                : ListTile(
+                    contentPadding: const .symmetric(horizontal: 16, vertical: 2),
+                    leading: Icon(
+                      Icons.logout_outlined,
+                      size: 21,
+                      color: theme.colorScheme.error,
+                    ),
+                    onTap: () => _logoutDialog(context),
+                    title: Text(
+                      '退出登录',
+                      style: titleStyle.copyWith(color: theme.colorScheme.error),
+                    ),
+                  ),
+          ),
+          _buildCategoryTile(theme, glass, aboutItem, isSidebar: true),
+        ],
+      );
+    }
+
     return ListView(
-      padding: EdgeInsets.only(bottom: padding.bottom + 100),
+      padding: EdgeInsets.only(top: 6, bottom: padding.bottom + 100),
       children: [
         _buildSearchItem(theme),
-        ..._items
-            .take(_items.length - 1)
-            .map(
-              (item) => ListTile(
-                tileColor: _getTileColor(theme, item.type),
-                onTap: () => _toPage(item.type),
-                leading: item.icon,
-                title: Text(item.type.title, style: titleStyle),
-                subtitle: item.subtitle == null
-                    ? null
-                    : Text(item.subtitle!, style: subTitleStyle),
-              ),
-            ),
-        ListTile(
-          onTap: () => LoginPageController.switchAccountDialog(context),
-          leading: const Icon(Icons.switch_account_outlined),
-          title: Text('切换账号', style: titleStyle),
+        LiquidGlassSection(
+          children: primaryItems
+              .map(
+                (item) => _buildCategoryTile(
+                  theme,
+                  glass,
+                  item,
+                  isSidebar: false,
+                ),
+              )
+              .toList(),
         ),
         Obx(
-          () => _noAccount.value
-              ? const SizedBox.shrink()
-              : ListTile(
-                  leading: const Icon(Icons.logout_outlined),
-                  onTap: () => _logoutDialog(context),
-                  title: Text('退出登录', style: titleStyle),
+          () => LiquidGlassSection(
+            children: [
+              _buildCategoryTile(theme, glass, webdavItem, isSidebar: false),
+              ListTile(
+                contentPadding: const .symmetric(horizontal: 16, vertical: 2),
+                onTap: () => LoginPageController.switchAccountDialog(context),
+                leading: Icon(
+                  Icons.switch_account_outlined,
+                  size: 21,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-        ),
-        ListTile(
-          tileColor: _getTileColor(theme, _items.last.type),
-          onTap: () => _toPage(_items.last.type),
-          leading: _items.last.icon,
-          title: Text(_items.last.type.title, style: titleStyle),
+                title: Text('切换账号', style: titleStyle),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: theme.colorScheme.outline.withValues(alpha: 0.7),
+                ),
+              ),
+              if (!_noAccount.value)
+                ListTile(
+                  contentPadding: const .symmetric(horizontal: 16, vertical: 2),
+                  leading: Icon(
+                    Icons.logout_outlined,
+                    size: 21,
+                    color: theme.colorScheme.error,
+                  ),
+                  onTap: () => _logoutDialog(context),
+                  title: Text(
+                    '退出登录',
+                    style: titleStyle.copyWith(color: theme.colorScheme.error),
+                  ),
+                ),
+              _buildCategoryTile(theme, glass, aboutItem, isSidebar: false),
+            ],
+          ),
         ),
       ],
     );
@@ -298,37 +400,37 @@ class _SettingPageState extends State<SettingPage> {
     );
   }
 
-  Widget _buildSearchItem(ThemeData theme) => Padding(
-    padding: const EdgeInsets.only(
-      left: 16,
-      right: 16,
-      bottom: 8,
-    ),
-    child: Material(
-      color: theme.colorScheme.onInverseSurface,
-      borderRadius: const BorderRadius.all(Radius.circular(50)),
-      child: InkWell(
-        onTap: () => Get.toNamed('/settingsSearch'),
-        borderRadius: const BorderRadius.all(Radius.circular(50)),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  size: 18,
-                  applyTextScaling: true,
-                  Icons.search,
-                ),
-                Text(
-                  ' 搜索',
-                  style: TextStyle(height: 1),
-                  strutStyle: StrutStyle(height: 1, leading: 0),
-                ),
-              ],
+  Widget _buildSearchItem(ThemeData theme, {bool isSidebar = false}) => Padding(
+    padding: isSidebar
+        ? const EdgeInsets.fromLTRB(6, 2, 6, 10)
+        : const EdgeInsets.fromLTRB(14, 4, 14, 10),
+    child: LiquidGlassPill(
+      variant: LiquidGlassVariant.prominent,
+      height: 40,
+      enableBlur: false,
+      showShadow: false,
+      onTap: () => Get.toNamed('/settingsSearch'),
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              size: 18,
+              applyTextScaling: true,
+              Icons.search_rounded,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-          ),
+            const SizedBox(width: 6),
+            Text(
+              '搜索设置',
+              style: TextStyle(
+                height: 1,
+                fontSize: 14,
+                color: theme.colorScheme.outline,
+              ),
+              strutStyle: const StrutStyle(height: 1, leading: 0),
+            ),
+          ],
         ),
       ),
     ),

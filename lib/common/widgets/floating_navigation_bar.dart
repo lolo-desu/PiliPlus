@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 const double _kMaxLabelTextScaleFactor = 1.3;
@@ -12,17 +12,21 @@ const _kIndicatorHeight = _kNavigationHeight - 2 * _kIndicatorPaddingInt;
 const _kIndicatorWidth = 86.0;
 const _kIndicatorPaddingInt = 4.0;
 const _kIndicatorPadding = EdgeInsets.all(_kIndicatorPaddingInt);
-const _kBorderRadius = BorderRadius.all(.circular(_kNavigationHeight / 2));
+const _kIndicatorBorderRadius = BorderRadius.all(
+  Radius.circular(_kIndicatorHeight / 2),
+);
 const _kNavigationShape = RoundedSuperellipseBorder(
-  borderRadius: _kBorderRadius,
+  borderRadius: _kIndicatorBorderRadius,
 );
 
+/// iOS 27 Liquid Glass floating capsule navigation bar.
+///
 /// ref [NavigationBar]
 class FloatingNavigationBar extends StatelessWidget {
   // ignore: prefer_const_constructors_in_immutables
   FloatingNavigationBar({
     super.key,
-    this.animationDuration = const Duration(milliseconds: 500),
+    this.animationDuration = LiquidGlassMotion.spring,
     this.selectedIndex = 0,
     required this.destinations,
     this.onDestinationSelected,
@@ -65,6 +69,8 @@ class FloatingNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final defaults = _NavigationBarDefaultsM3(context);
+    final glass = LiquidGlassTheme.of(context);
+    final colorScheme = ColorScheme.of(context);
 
     final navigationBarTheme = NavigationBarTheme.of(context);
     final effectiveLabelBehavior =
@@ -73,6 +79,9 @@ class FloatingNavigationBar extends StatelessWidget {
         defaults.labelBehavior!;
 
     final padding = MediaQuery.viewPaddingOf(context);
+    final alignmentX = destinations.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * selectedIndex / (destinations.length - 1));
 
     return Padding(
       padding: .fromLTRB(
@@ -81,28 +90,35 @@ class FloatingNavigationBar extends StatelessWidget {
         padding.right,
         bottomPadding + padding.bottom,
       ),
-      child: SizedBox(
+      child: LiquidGlassSurface(
+        variant: LiquidGlassVariant.prominent,
+        isCapsule: true,
+        showShadow: true,
+        tintColor: backgroundColor,
         height: _kNavigationHeight,
         width: destinations.length * _kIndicatorWidth,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: ElevationOverlay.applySurfaceTint(
-              backgroundColor ??
-                  navigationBarTheme.backgroundColor ??
-                  defaults.backgroundColor!,
-              surfaceTintColor ??
-                  navigationBarTheme.surfaceTintColor ??
-                  defaults.surfaceTintColor,
-              elevation ?? navigationBarTheme.elevation ?? defaults.elevation!,
+        padding: _kIndicatorPadding,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Luminous frosted/specular sliding glass lens capsule
+            AnimatedAlign(
+              alignment: AlignmentDirectional(alignmentX, 0.0),
+              duration: animationDuration,
+              curve: LiquidGlassMotion.fluidCurve,
+              child: FractionallySizedBox(
+                widthFactor: 1 / destinations.length,
+                heightFactor: 1.0,
+                child: _LiquidGlassLens(
+                  color: indicatorColor ?? glass.pillActiveColor,
+                  borderColor: glass.pillActiveBorderColor,
+                  shape: indicatorShape,
+                  isDark: glass.isDark,
+                  accentColor: colorScheme.primary,
+                ),
+              ),
             ),
-            shape: RoundedSuperellipseBorder(
-              side: defaults.borderSide,
-              borderRadius: _kBorderRadius,
-            ),
-          ),
-          child: Padding(
-            padding: _kIndicatorPadding,
-            child: Row(
+            Row(
               crossAxisAlignment: .stretch,
               children: <Widget>[
                 for (int i = 0; i < destinations.length; i++)
@@ -130,6 +146,63 @@ class FloatingNavigationBar extends StatelessWidget {
                   ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LiquidGlassLens extends StatelessWidget {
+  const _LiquidGlassLens({
+    required this.color,
+    required this.borderColor,
+    required this.isDark,
+    required this.accentColor,
+    this.shape,
+  });
+
+  final Color color;
+  final Color borderColor;
+  final bool isDark;
+  final Color accentColor;
+  final ShapeBorder? shape;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveShape =
+        shape ??
+        RoundedSuperellipseBorder(
+          borderRadius: _kIndicatorBorderRadius,
+          side: BorderSide(color: borderColor, width: 0.9),
+        );
+
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: color,
+        shape: effectiveShape,
+        shadows: [
+          BoxShadow(
+            color: isDark
+                ? const Color(0x38000000)
+                : const Color(0x16000000),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: effectiveShape,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0.0, 0.48, 1.0],
+            colors: [
+              Colors.white.withValues(alpha: isDark ? 0.16 : 0.60),
+              Colors.transparent,
+              accentColor.withValues(alpha: isDark ? 0.10 : 0.06),
+            ],
           ),
         ),
       ),
@@ -168,83 +241,70 @@ class FloatingNavigationDestination extends StatelessWidget {
     final defaults = _NavigationBarDefaultsM3(context);
     final animation = info.selectedAnimation;
 
-    return Stack(
-      alignment: .center,
-      clipBehavior: .none,
-      children: [
-        NavigationIndicator(
+    return _NavigationDestinationBuilder(
+      label: label,
+      tooltip: tooltip,
+      enabled: enabled,
+      buildIcon: (context) {
+        final IconThemeData selectedIconTheme =
+            navigationBarTheme.iconTheme?.resolve(selectedState) ??
+            defaults.iconTheme!.resolve(selectedState)!;
+        final IconThemeData unselectedIconTheme =
+            navigationBarTheme.iconTheme?.resolve(unselectedState) ??
+            defaults.iconTheme!.resolve(unselectedState)!;
+        final IconThemeData disabledIconTheme =
+            navigationBarTheme.iconTheme?.resolve(disabledState) ??
+            defaults.iconTheme!.resolve(disabledState)!;
+
+        final Widget selectedIconWidget = IconTheme.merge(
+          data: enabled ? selectedIconTheme : disabledIconTheme,
+          child: selectedIcon ?? icon,
+        );
+        final Widget unselectedIconWidget = IconTheme.merge(
+          data: enabled ? unselectedIconTheme : disabledIconTheme,
+          child: icon,
+        );
+        return _StatusTransitionWidgetBuilder(
           animation: animation,
-          color:
-              info.indicatorColor ??
-              navigationBarTheme.indicatorColor ??
-              defaults.indicatorColor!,
-        ),
-        _NavigationDestinationBuilder(
-          label: label,
-          tooltip: tooltip,
-          enabled: enabled,
-          buildIcon: (context) {
-            final IconThemeData selectedIconTheme =
-                navigationBarTheme.iconTheme?.resolve(selectedState) ??
-                defaults.iconTheme!.resolve(selectedState)!;
-            final IconThemeData unselectedIconTheme =
-                navigationBarTheme.iconTheme?.resolve(unselectedState) ??
-                defaults.iconTheme!.resolve(unselectedState)!;
-            final IconThemeData disabledIconTheme =
-                navigationBarTheme.iconTheme?.resolve(disabledState) ??
-                defaults.iconTheme!.resolve(disabledState)!;
-
-            final Widget selectedIconWidget = IconTheme.merge(
-              data: enabled ? selectedIconTheme : disabledIconTheme,
-              child: selectedIcon ?? icon,
-            );
-            final Widget unselectedIconWidget = IconTheme.merge(
-              data: enabled ? unselectedIconTheme : disabledIconTheme,
-              child: icon,
-            );
-            return _StatusTransitionWidgetBuilder(
-              animation: animation,
-              builder: (context, child) {
-                return animation.isForwardOrCompleted
-                    ? selectedIconWidget
-                    : unselectedIconWidget;
-              },
-            );
+          builder: (context, child) {
+            return animation.isForwardOrCompleted
+                ? selectedIconWidget
+                : unselectedIconWidget;
           },
-          buildLabel: (context) {
-            final TextStyle? effectiveSelectedLabelTextStyle =
-                info.labelTextStyle?.resolve(selectedState) ??
-                navigationBarTheme.labelTextStyle?.resolve(selectedState) ??
-                defaults.labelTextStyle!.resolve(selectedState);
-            final TextStyle? effectiveUnselectedLabelTextStyle =
-                info.labelTextStyle?.resolve(unselectedState) ??
-                navigationBarTheme.labelTextStyle?.resolve(unselectedState) ??
-                defaults.labelTextStyle!.resolve(unselectedState);
-            final TextStyle? effectiveDisabledLabelTextStyle =
-                info.labelTextStyle?.resolve(disabledState) ??
-                navigationBarTheme.labelTextStyle?.resolve(disabledState) ??
-                defaults.labelTextStyle!.resolve(disabledState);
-            final EdgeInsetsGeometry labelPadding =
-                info.labelPadding ??
-                navigationBarTheme.labelPadding ??
-                defaults.labelPadding!;
+        );
+      },
+      buildLabel: (context) {
+        final TextStyle? effectiveSelectedLabelTextStyle =
+            info.labelTextStyle?.resolve(selectedState) ??
+            navigationBarTheme.labelTextStyle?.resolve(selectedState) ??
+            defaults.labelTextStyle!.resolve(selectedState);
+        final TextStyle? effectiveUnselectedLabelTextStyle =
+            info.labelTextStyle?.resolve(unselectedState) ??
+            navigationBarTheme.labelTextStyle?.resolve(unselectedState) ??
+            defaults.labelTextStyle!.resolve(unselectedState);
+        final TextStyle? effectiveDisabledLabelTextStyle =
+            info.labelTextStyle?.resolve(disabledState) ??
+            navigationBarTheme.labelTextStyle?.resolve(disabledState) ??
+            defaults.labelTextStyle!.resolve(disabledState);
+        final EdgeInsetsGeometry labelPadding =
+            info.labelPadding ??
+            navigationBarTheme.labelPadding ??
+            defaults.labelPadding!;
 
-            final textStyle = enabled
-                ? animation.isForwardOrCompleted
-                      ? effectiveSelectedLabelTextStyle
-                      : effectiveUnselectedLabelTextStyle
-                : effectiveDisabledLabelTextStyle;
+        final textStyle = enabled
+            ? animation.isForwardOrCompleted
+                  ? effectiveSelectedLabelTextStyle
+                  : effectiveUnselectedLabelTextStyle
+            : effectiveDisabledLabelTextStyle;
 
-            return Padding(
-              padding: labelPadding,
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: _kMaxLabelTextScaleFactor,
-                child: Text(label, style: textStyle),
-              ),
-            );
-          },
-        ),
-      ],
+        return Padding(
+          padding: labelPadding,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: _kMaxLabelTextScaleFactor,
+            child: Text(label, style: textStyle),
+          ),
+        );
+      },
     );
   }
 }
@@ -276,6 +336,7 @@ class _NavigationDestinationBuilder extends StatefulWidget {
 class _NavigationDestinationBuilderState
     extends State<_NavigationDestinationBuilder> {
   final GlobalKey iconKey = GlobalKey();
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
@@ -283,11 +344,31 @@ class _NavigationDestinationBuilderState
 
     final child = GestureDetector(
       behavior: .opaque,
+      onTapDown: widget.enabled
+          ? (_) {
+              if (!_pressed) setState(() => _pressed = true);
+            }
+          : null,
+      onTapUp: widget.enabled
+          ? (_) {
+              if (_pressed) setState(() => _pressed = false);
+            }
+          : null,
+      onTapCancel: widget.enabled
+          ? () {
+              if (_pressed) setState(() => _pressed = false);
+            }
+          : null,
       onTap: widget.enabled ? info.onTap : null,
-      child: _NavigationBarDestinationLayout(
-        icon: widget.buildIcon(context),
-        iconKey: iconKey,
-        label: widget.buildLabel(context),
+      child: AnimatedScale(
+        scale: _pressed ? 0.93 : 1.0,
+        duration: LiquidGlassMotion.fast,
+        curve: LiquidGlassMotion.springCurve,
+        child: _NavigationBarDestinationLayout(
+          icon: widget.buildIcon(context),
+          iconKey: iconKey,
+          label: widget.buildLabel(context),
+        ),
       ),
     );
     if (info.labelBehavior == .alwaysShow) {
@@ -377,12 +458,14 @@ class NavigationIndicator extends StatelessWidget {
   final double height;
 
   static final _anim = Tween<double>(
-    begin: .5,
+    begin: .65,
     end: 1.0,
-  ).chain(CurveTween(curve: Curves.easeInOutCubicEmphasized));
+  ).chain(CurveTween(curve: LiquidGlassMotion.fluidCurve));
 
   @override
   Widget build(BuildContext context) {
+    final glass = LiquidGlassTheme.of(context);
+    final colorScheme = ColorScheme.of(context);
     return AnimatedBuilder(
       animation: animation,
       builder: (context, child) {
@@ -396,25 +479,24 @@ class NavigationIndicator extends StatelessWidget {
           child: child,
         );
       },
-
       child: _StatusTransitionWidgetBuilder(
         animation: animation,
         builder: (context, child) {
           return _SelectableAnimatedBuilder(
             isSelected: animation.isForwardOrCompleted,
-            duration: const Duration(milliseconds: 100),
+            duration: LiquidGlassMotion.fast,
             alwaysDoFullAnimation: true,
             builder: (context, fadeAnimation) {
               return FadeTransition(
                 opacity: fadeAnimation,
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    shape: _kNavigationShape,
-                    color: color ?? Theme.of(context).colorScheme.secondary,
-                  ),
-                  child: const SizedBox(
-                    width: _kIndicatorWidth,
-                    height: _kIndicatorHeight,
+                child: SizedBox(
+                  width: width,
+                  height: height,
+                  child: _LiquidGlassLens(
+                    color: color ?? glass.pillActiveColor,
+                    borderColor: glass.pillActiveBorderColor,
+                    isDark: glass.isDark,
+                    accentColor: colorScheme.primary,
                   ),
                 ),
               );
@@ -481,8 +563,8 @@ class _DestinationLayoutAnimationBuilder extends StatelessWidget {
       case NavigationDestinationLabelBehavior.onlyShowSelected:
         return _CurvedAnimationBuilder(
           animation: info.selectedAnimation,
-          curve: Curves.easeInOutCubicEmphasized,
-          reverseCurve: Curves.easeInOutCubicEmphasized.flipped,
+          curve: LiquidGlassMotion.fluidCurve,
+          reverseCurve: LiquidGlassMotion.fluidCurve.flipped,
           builder: builder,
         );
     }
@@ -531,7 +613,6 @@ class _NavigationDestinationLayoutDelegate extends MultiChildLayoutDelegate {
 
     final double yPositionOffset = Tween<double>(
       begin: halfHeight(iconSize),
-
       end: halfHeight(iconSize) + halfHeight(labelSize),
     ).transform(animation.value);
     final double iconYPosition = halfHeight(size) - yPositionOffset;
@@ -548,7 +629,6 @@ class _NavigationDestinationLayoutDelegate extends MultiChildLayoutDelegate {
       labelId,
       Offset(
         halfWidth(size) - halfWidth(labelSize),
-
         iconYPosition + iconSize.height,
       ),
     );
@@ -705,27 +785,21 @@ class _CurvedAnimationBuilderState extends State<_CurvedAnimationBuilder> {
   }
 }
 
-const _indicatorDark = Color(0x15FFFFFF);
-const _indicatorLight = Color(0x10000000);
-
 class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
   _NavigationBarDefaultsM3(this.context)
     : super(
         height: _kNavigationHeight,
-        elevation: 3.0,
+        elevation: 0.0,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       );
 
   final BuildContext context;
   late final _colors = Theme.of(context).colorScheme;
   late final _textTheme = Theme.of(context).textTheme;
-
-  BorderSide get borderSide => _colors.isDark
-      ? const BorderSide(color: Color(0x08FFFFFF))
-      : const BorderSide(color: Color(0x08000000));
+  late final _glass = LiquidGlassTheme.of(context);
 
   @override
-  Color? get backgroundColor => _colors.surfaceContainer;
+  Color? get backgroundColor => Colors.transparent;
 
   @override
   Color? get shadowColor => Colors.transparent;
@@ -737,32 +811,35 @@ class _NavigationBarDefaultsM3 extends NavigationBarThemeData {
   WidgetStateProperty<IconThemeData?>? get iconTheme {
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
       return IconThemeData(
-        size: 24.0,
+        size: 23.0,
         color: states.contains(WidgetState.disabled)
             ? _colors.onSurfaceVariant.withValues(alpha: 0.38)
             : states.contains(WidgetState.selected)
-            ? _colors.onSecondaryContainer
+            ? _colors.primary
             : _colors.onSurfaceVariant,
       );
     });
   }
 
   @override
-  Color? get indicatorColor =>
-      _colors.isDark ? _indicatorDark : _indicatorLight;
+  Color? get indicatorColor => _glass.pillActiveColor;
 
   @override
-  ShapeBorder? get indicatorShape => const StadiumBorder();
+  ShapeBorder? get indicatorShape => _kNavigationShape;
 
   @override
   WidgetStateProperty<TextStyle?>? get labelTextStyle {
     return WidgetStateProperty.resolveWith((Set<WidgetState> states) {
       final TextStyle style = _textTheme.labelMedium!;
-      return style.apply(
+      final isSelected = states.contains(WidgetState.selected);
+      return style.copyWith(
+        fontSize: 11.5,
+        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+        letterSpacing: -0.1,
         color: states.contains(WidgetState.disabled)
             ? _colors.onSurfaceVariant.withValues(alpha: 0.38)
-            : states.contains(WidgetState.selected)
-            ? _colors.onSurface
+            : isSelected
+            ? _colors.primary
             : _colors.onSurfaceVariant,
       );
     });

@@ -1,7 +1,8 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:material_ui/material_ui.dart';
 
-class AppBarAni extends StatelessWidget {
+class AppBarAni extends StatefulWidget {
   const AppBarAni({
     super.key,
     required this.child,
@@ -17,19 +18,14 @@ class AppBarAni extends StatelessWidget {
   final bool isFullScreen;
   final bool removeSafeArea;
 
+  @override
+  State<AppBarAni> createState() => _AppBarAniState();
+}
+
+class _AppBarAniState extends State<AppBarAni> {
   static final _topPos = Tween<Offset>(
     begin: const Offset(0.0, -1.0),
     end: Offset.zero,
-  );
-
-  static const _topDecoration = LinearGradient(
-    begin: Alignment.bottomCenter,
-    end: Alignment.topCenter,
-    colors: <Color>[
-      Colors.transparent,
-      Color(0xBF000000),
-    ],
-    tileMode: TileMode.mirror,
   );
 
   static final _bottomPos = Tween<Offset>(
@@ -37,31 +33,57 @@ class AppBarAni extends StatelessWidget {
     end: Offset.zero,
   );
 
-  static const _bottomDecoration = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: <Color>[
-      Colors.transparent,
-      Color(0xBF000000),
-    ],
-    tileMode: TileMode.mirror,
-  );
+  late bool _isDismissed;
+
+  @override
+  void initState() {
+    super.initState();
+    _isDismissed = widget.controller.isDismissed;
+    widget.controller.addStatusListener(_onStatusChanged);
+  }
+
+  @override
+  void didUpdateWidget(AppBarAni oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeStatusListener(_onStatusChanged);
+      _isDismissed = widget.controller.isDismissed;
+      widget.controller.addStatusListener(_onStatusChanged);
+    }
+  }
+
+  void _onStatusChanged(AnimationStatus status) {
+    final dismissed = status == AnimationStatus.dismissed;
+    if (dismissed != _isDismissed && mounted) {
+      setState(() => _isDismissed = dismissed);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeStatusListener(_onStatusChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SlideTransition(
-      position: controller.drive(isTop ? _topPos : _bottomPos),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: isTop ? _topDecoration : _bottomDecoration,
+    // Keep child mounted (preserving GlobalKey<TimeBatteryMixin> state) while
+    // skipping paint & BackdropFilter GPU readbacks whenever controls are dismissed.
+    return Offstage(
+      offstage: _isDismissed,
+      child: SlideTransition(
+        position: widget.controller.drive(widget.isTop ? _topPos : _bottomPos),
+        child: MediaDimmingScrim(
+          isTop: widget.isTop,
+          maxAlpha: 0.46,
+          child: widget.removeSafeArea
+              ? widget.child
+              : ViewSafeArea(
+                  left: widget.isFullScreen,
+                  right: widget.isFullScreen,
+                  child: widget.child,
+                ),
         ),
-        child: removeSafeArea
-            ? child
-            : ViewSafeArea(
-                left: isFullScreen,
-                right: isFullScreen,
-                child: child,
-              ),
       ),
     );
   }

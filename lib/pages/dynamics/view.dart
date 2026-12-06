@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/common/dynamic/dynamics_type.dart';
@@ -30,48 +31,86 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   bool get wantKeepAlive => true;
 
   Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) =>
-      Container(
-        width: 34,
-        height: 34,
-        margin: isRight ? const .only(right: 16) : const .only(left: 16),
-        child: IconButton(
+      Padding(
+        padding: isRight ? const .only(right: 12) : const .only(left: 12),
+        child: LiquidGlassIconButton(
+          size: 36,
+          variant: LiquidGlassVariant.prominent,
+          tintColor: colorScheme.primary,
+          enableBlur: false,
           tooltip: '发布动态',
-          style: ButtonStyle(
-            padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-            backgroundColor: WidgetStatePropertyAll(
-              colorScheme.secondaryContainer,
-            ),
-          ),
           onPressed: () => CreateDynPanel.onCreateDyn(context),
           icon: Icon(
-            Icons.add,
-            size: 18,
-            color: colorScheme.onSecondaryContainer,
+            Icons.add_rounded,
+            size: 20,
+            color: colorScheme.primary,
           ),
         ),
       );
 
   Widget upPanelPart(ColorScheme colorScheme) {
+    final glass = LiquidGlassTheme.of(context);
     final isTop = upPanelPosition == .top;
-    final needBg = upPanelPosition.index > 2;
-    return Material(
-      type: needBg ? .canvas : .transparency,
-      color: needBg ? colorScheme.surface : null,
-      child: SizedBox(
-        width: isTop ? null : 64,
-        height: isTop ? 76 : null,
-        child: NotificationListener<ScrollEndNotification>(
-          onNotification: (notification) {
-            final metrics = notification.metrics;
-            if (metrics.pixels >= metrics.maxScrollExtent - 300) {
-              _dynamicsController.onLoadMore();
-            }
-            return false;
-          },
-          child: Obx(
-            () => _buildUpPanel(_dynamicsController.loadingState.value),
-          ),
+    final isDrawer = upPanelPosition.index > 2;
+    final content = NotificationListener<ScrollEndNotification>(
+      onNotification: (notification) {
+        final metrics = notification.metrics;
+        if (metrics.pixels >= metrics.maxScrollExtent - 300) {
+          _dynamicsController.onLoadMore();
+        }
+        return false;
+      },
+      child: Obx(
+        () => _buildUpPanel(_dynamicsController.loadingState.value),
+      ),
+    );
+
+    if (isTop) {
+      return LiquidGlassHeader(
+        variant: LiquidGlassVariant.subtle,
+        enableBlur: false,
+        showBottomHairline: true,
+        child: SizedBox(
+          height: 78,
+          child: content,
         ),
+      );
+    }
+
+    if (isDrawer) {
+      final isLeft = upPanelPosition == .leftDrawer;
+      return SafeArea(
+        child: LiquidGlassSurface(
+          variant: LiquidGlassVariant.regular,
+          width: 72,
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          borderRadius: isLeft
+              ? const BorderRadius.horizontal(right: Radius.circular(24))
+              : const BorderRadius.horizontal(left: Radius.circular(24)),
+          showShadow: true,
+          child: content,
+        ),
+      );
+    }
+
+    final isLeftFixed = upPanelPosition == .leftFixed;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: glass.subtle.fillColor.withValues(
+          alpha: glass.isDark ? 0.35 : 0.45,
+        ),
+        border: Border(
+          right: isLeftFixed
+              ? BorderSide(color: glass.hairlineColor, width: 0.6)
+              : BorderSide.none,
+          left: !isLeftFixed
+              ? BorderSide(color: glass.hairlineColor, width: 0.6)
+              : BorderSide.none,
+        ),
+      ),
+      child: SizedBox(
+        width: 68,
+        child: content,
       ),
     );
   }
@@ -171,35 +210,45 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       backgroundColor: Colors.transparent,
       appBar: PreferredSize(
         preferredSize: const .fromHeight(50),
-        child: Row(
-          children: [
-            ?leading,
-            Expanded(
-              child: TabBar(
-                dividerHeight: 0,
-                isScrollable: true,
-                tabAlignment: .start,
-                dividerColor: Colors.transparent,
-                labelColor: colorScheme.primary,
-                indicatorColor: colorScheme.primary,
-                controller: _dynamicsController.tabController,
-                unselectedLabelColor: colorScheme.onSurface,
-                labelStyle:
-                    TabBarTheme.of(context).labelStyle
-                        ?.copyWith(fontSize: 13) ??
-                    const TextStyle(fontSize: 13),
-                tabs: DynamicsTabType.values
-                    .map((e) => Tab(text: e.label))
-                    .toList(),
-                onTap: (index) {
-                  if (!_dynamicsController.tabController.indexIsChanging) {
-                    _dynamicsController.animateToTop();
-                  }
-                },
+        child: LiquidGlassHeader(
+          variant: LiquidGlassVariant.regular,
+          showBottomHairline: upPanelPosition != .top,
+          child: Row(
+            children: [
+              ?leading,
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: TabBar(
+                    dividerHeight: 0,
+                    isScrollable: true,
+                    tabAlignment: .start,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    dividerColor: Colors.transparent,
+                    labelColor: colorScheme.primary,
+                    controller: _dynamicsController.tabController,
+                    unselectedLabelColor: colorScheme.onSurfaceVariant,
+                    labelStyle:
+                        TabBarTheme.of(context).labelStyle
+                            ?.copyWith(fontSize: 13.5) ??
+                        const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                    tabs: DynamicsTabType.values
+                        .map((e) => Tab(text: e.label))
+                        .toList(),
+                    onTap: (index) {
+                      if (!_dynamicsController.tabController.indexIsChanging) {
+                        _dynamicsController.animateToTop();
+                      }
+                    },
+                  ),
+                ),
               ),
-            ),
-            actions,
-          ],
+              actions,
+            ],
+          ),
         ),
       ),
       drawer: drawer,

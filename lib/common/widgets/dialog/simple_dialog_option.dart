@@ -1,9 +1,12 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 final EdgeInsets _padding = PlatformUtils.isMobile
-    ? const .symmetric(horizontal: 16, vertical: 14)
-    : const .symmetric(horizontal: 16, vertical: 10);
+    ? const .symmetric(horizontal: 14, vertical: 13)
+    : const .symmetric(horizontal: 14, vertical: 10);
+
+const _kOptionRadius = BorderRadius.all(Radius.circular(12));
 
 class DialogOption extends StatelessWidget {
   const DialogOption({
@@ -18,11 +21,19 @@ class DialogOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed,
-      child: Padding(
-        padding: _padding,
-        child: child,
+    final glass = LiquidGlassTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: _kOptionRadius,
+        splashFactory: NoSplash.splashFactory,
+        highlightColor: glass.pressHighlightColor,
+        hoverColor: glass.pressHighlightColor.withValues(alpha: 0.65),
+        child: Padding(
+          padding: _padding,
+          child: child,
+        ),
       ),
     );
   }

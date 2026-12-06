@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/video.dart';
@@ -32,37 +33,139 @@ class SelectDialog<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleMedium = TextTheme.of(context).titleMedium!;
-    return AlertDialog(
-      clipBehavior: Clip.hardEdge,
-      title: Text(title),
-      constraints: subtitleBuilder != null
-          ? const BoxConstraints.tightFor(width: 320)
-          : null,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      content: Material(
-        type: .transparency,
-        child: SingleChildScrollView(
-          child: RadioGroup<T>(
-            onChanged: (v) => Navigator.of(context).pop(v ?? value),
-            groupValue: value,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: List.generate(
-                values.length,
-                (index) {
-                  final item = values[index];
-                  return RadioListTile<T>(
-                    toggleable: toggleable,
-                    dense: true,
-                    value: item.$1,
-                    title: Text(item.$2, style: titleMedium),
-                    subtitle: subtitleBuilder?.call(context, index, item.$1),
-                  );
-                },
+    final theme = Theme.of(context);
+    final glass = LiquidGlassTheme.of(context);
+    final colorScheme = theme.colorScheme;
+    final titleMedium = theme.textTheme.titleMedium!.copyWith(
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
+    );
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: LiquidGlassModalContainer(
+        borderRadius: const BorderRadius.all(Radius.circular(26)),
+        constraints: subtitleBuilder != null
+            ? const BoxConstraints(minWidth: 300, maxWidth: 360)
+            : const BoxConstraints(minWidth: 280, maxWidth: 360),
+        padding: const EdgeInsets.only(top: 20, bottom: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+              child: Text(
+                title,
+                style:
+                    theme.dialogTheme.titleTextStyle ??
+                    theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w600,
+                    ),
               ),
             ),
-          ),
+            Divider(height: 0.6, thickness: 0.6, color: glass.hairlineColor),
+            Flexible(
+              child: Material(
+                type: .transparency,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(
+                      values.length,
+                      (index) {
+                        final item = values[index];
+                        final selected = item.$1 == value;
+                        final sub = subtitleBuilder?.call(
+                          context,
+                          index,
+                          item.$1,
+                        );
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 1.5),
+                          child: Material(
+                            color: selected
+                                ? glass.pillActiveColor
+                                : Colors.transparent,
+                            shape: RoundedSuperellipseBorder(
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(14),
+                              ),
+                              side: selected
+                                  ? BorderSide(
+                                      color: glass.pillActiveBorderColor,
+                                      width: 0.7,
+                                    )
+                                  : BorderSide.none,
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () {
+                                if (!selected || toggleable) {
+                                  Navigator.of(context).pop(item.$1);
+                                }
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.$2,
+                                            style: selected
+                                                ? titleMedium.copyWith(
+                                                    color: colorScheme.primary,
+                                                    fontWeight: FontWeight.w600,
+                                                  )
+                                                : titleMedium,
+                                          ),
+                                          if (sub != null) ...[
+                                            const SizedBox(height: 2),
+                                            DefaultTextStyle.merge(
+                                              style: TextStyle(
+                                                color: colorScheme.outline,
+                                              ),
+                                              child: sub,
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    if (selected)
+                                      Icon(
+                                        Icons.check_rounded,
+                                        size: 20,
+                                        color: colorScheme.primary,
+                                      )
+                                    else
+                                      const SizedBox(width: 20),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

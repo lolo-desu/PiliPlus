@@ -362,6 +362,14 @@ List<SettingsModel> get styleSettings => [
       }
     },
   ),
+  SwitchModel(
+    leading: const Icon(Icons.blur_off_outlined),
+    title: '降低玻璃透明度',
+    subtitle: '关闭液态玻璃背景模糊并提高填充不透明度以增强可读性与续航',
+    setKey: SettingBoxKey.reduceGlassTransparency,
+    defaultVal: Pref.reduceGlassTransparency,
+    onChanged: (_) => Get.forceAppUpdate(),
+  ),
   NormalModel(
     onTap: (context, setState) => Get.toNamed('/colorSetting'),
     leading: const Icon(Icons.color_lens_outlined),

@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:PiliPlus/common/assets.dart';
-import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/loading_state.dart';
@@ -79,8 +79,10 @@ class _MediaPageState extends CommonPageState<MinePage>
     final secondary = theme.colorScheme.secondary;
     return Column(
       children: [
-        Padding(
-          padding: const .symmetric(vertical: 10),
+        LiquidGlassHeader(
+          variant: LiquidGlassVariant.regular,
+          showBottomHairline: false,
+          padding: const .symmetric(vertical: 8),
           child: _buildHeaderActions,
         ),
         Expanded(
@@ -113,125 +115,167 @@ class _MediaPageState extends CommonPageState<MinePage>
   }
 
   Widget _buildActions(Color primary) {
-    return Row(
-      mainAxisAlignment: .spaceEvenly,
-      children: controller.list
-          .map(
-            (e) => Flexible(
-              child: InkWell(
-                onTap: e.onTap,
-                borderRadius: Style.mdRadius,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 80),
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: Column(
-                      spacing: 6,
-                      mainAxisSize: .min,
-                      mainAxisAlignment: .center,
-                      children: [
-                        Icon(e.icon, color: primary),
-                        Text(
-                          e.title,
-                          style: const TextStyle(fontSize: 13),
+    final colorScheme = theme.colorScheme;
+    return Padding(
+      padding: const .fromLTRB(14, 2, 14, 8),
+      child: Row(
+        spacing: 8,
+        children: controller.list
+            .map(
+              (e) => Expanded(
+                child: LiquidGlassCard(
+                  borderRadius: const .all(.circular(16)),
+                  onTap: e.onTap,
+                  padding: const .symmetric(vertical: 12, horizontal: 4),
+                  child: Column(
+                    spacing: 7,
+                    mainAxisSize: .min,
+                    mainAxisAlignment: .center,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          shape: .circle,
+                          color: colorScheme.primary.withValues(alpha: 0.12),
                         ),
-                      ],
-                    ),
+                        child: Icon(e.icon, size: 20, color: primary),
+                      ),
+                      Text(
+                        e.title,
+                        maxLines: 1,
+                        overflow: .ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          )
-          .toList(),
+            )
+            .toList(),
+      ),
     );
   }
 
   Widget get _buildHeaderActions {
-    const iconSize = 22.0;
-    const padding = EdgeInsets.all(8);
-    const style = ButtonStyle(tapTargetSize: .shrinkWrap);
+    const iconSize = 19.0;
+    const btnSize = 36.0;
+    final iconColor = theme.colorScheme.onSurfaceVariant;
     return PlayerBar(
       left: widget.showBackBtn
-          ? const Padding(
-              padding: EdgeInsets.only(left: 8),
-              child: BackButton(),
+          ? Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: LiquidGlassIconButton(
+                size: btnSize,
+                variant: LiquidGlassVariant.subtle,
+                enableBlur: false,
+                tooltip: '返回',
+                onPressed: Get.back,
+                icon: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 17,
+                  color: iconColor,
+                ),
+              ),
             )
           : const SizedBox.shrink(),
       right: Row(
-        spacing: 5,
+        spacing: 7,
         mainAxisSize: .min,
         children: [
           if (!_mainController.hasHome) ...[
-            IconButton(
-              iconSize: iconSize,
-              padding: padding,
-              style: style,
+            LiquidGlassIconButton(
+              size: btnSize,
+              variant: LiquidGlassVariant.subtle,
+              enableBlur: false,
               tooltip: '搜索',
               onPressed: () => Get.toNamed('/search'),
-              icon: const Icon(Icons.search),
+              icon: Icon(Icons.search_rounded, size: iconSize, color: iconColor),
             ),
             msgBadge(_mainController),
           ],
           if (GStorage.reply != null)
-            IconButton(
-              iconSize: iconSize,
-              padding: padding,
-              style: style,
+            LiquidGlassIconButton(
+              size: btnSize,
+              variant: LiquidGlassVariant.subtle,
+              enableBlur: false,
               tooltip: '评论记录',
               onPressed: () => Get.toNamed('/myReply'),
-              icon: const Icon(Icons.message_outlined),
+              icon: Icon(
+                Icons.message_outlined,
+                size: iconSize,
+                color: iconColor,
+              ),
             ),
           Obx(
             () {
               final anonymity = MineController.anonymity.value;
-              return IconButton(
-                iconSize: iconSize,
-                padding: padding,
-                style: style,
+              return LiquidGlassIconButton(
+                size: btnSize,
+                variant: LiquidGlassVariant.subtle,
+                enableBlur: false,
+                tintColor: anonymity ? theme.colorScheme.primary : null,
                 tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
                 onPressed: MineController.onChangeAnonymity,
-                icon: anonymity
-                    ? const Icon(MdiIcons.incognito)
-                    : const Icon(MdiIcons.incognitoOff),
+                icon: Icon(
+                  anonymity ? MdiIcons.incognito : MdiIcons.incognitoOff,
+                  size: iconSize,
+                  color: anonymity ? theme.colorScheme.primary : iconColor,
+                ),
               );
             },
           ),
-          IconButton(
-            iconSize: iconSize,
-            padding: padding,
-            style: style,
+          LiquidGlassIconButton(
+            size: btnSize,
+            variant: LiquidGlassVariant.subtle,
+            enableBlur: false,
             tooltip: '切换账号',
             onPressed: () => LoginPageController.switchAccountDialog(context),
-            icon: const Icon(Icons.switch_account_outlined),
-          ),
-          Obx(
-            () => IconButton(
-              iconSize: iconSize,
-              padding: padding,
-              style: style,
-              tooltip: '切换至${controller.nextThemeType.label}主题',
-              onPressed: controller.onChangeTheme,
-              icon: controller.themeType.value.icon,
+            icon: Icon(
+              Icons.switch_account_outlined,
+              size: iconSize,
+              color: iconColor,
             ),
           ),
-          IconButton(
-            iconSize: iconSize,
-            padding: padding,
-            style: style,
+          Obx(
+            () => LiquidGlassIconButton(
+              size: btnSize,
+              variant: LiquidGlassVariant.subtle,
+              enableBlur: false,
+              tooltip: '切换至${controller.nextThemeType.label}主题',
+              onPressed: controller.onChangeTheme,
+              icon: IconTheme(
+                data: IconThemeData(size: iconSize, color: iconColor),
+                child: controller.themeType.value.icon,
+              ),
+            ),
+          ),
+          LiquidGlassIconButton(
+            size: btnSize,
+            variant: LiquidGlassVariant.subtle,
+            enableBlur: false,
             tooltip: '设置',
             onPressed: () => Get.toNamed('/setting', preventDuplicates: false),
-            icon: const Icon(Icons.settings_outlined),
+            icon: Icon(
+              Icons.settings_outlined,
+              size: iconSize,
+              color: iconColor,
+            ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
         ],
       ),
     );
   }
 
   Widget _buildUserInfo(ThemeData theme, Color secondary) {
+    final glass = LiquidGlassTheme.of(context);
     final style = TextStyle(
       fontSize: theme.textTheme.titleMedium!.fontSize,
-      fontWeight: FontWeight.bold,
+      fontWeight: FontWeight.w700,
     );
     final labelStyle = theme.textTheme.labelMedium!.copyWith(
       color: theme.colorScheme.outline,
@@ -242,7 +286,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     );
     final coinValStyle = TextStyle(
       fontSize: theme.textTheme.labelMedium!.fontSize,
-      fontWeight: FontWeight.bold,
+      fontWeight: FontWeight.w600,
       color: secondary,
     );
     return Obx(() {
@@ -251,161 +295,195 @@ class _MediaPageState extends CommonPageState<MinePage>
       final hasLevel = levelInfo != null;
       final isVip = userInfo.vipStatus != null && userInfo.vipStatus! > 0;
       final userStat = controller.userStat.value;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          GestureDetector(
-            behavior: .opaque,
-            onTap: controller.onLogin,
-            onLongPress: () {
-              Feedback.forLongPress(context);
-              controller.onLogin(true);
-            },
-            onSecondaryTap: PlatformUtils.isMobile
-                ? null
-                : () => controller.onLogin(true),
-            child: Row(
-              mainAxisSize: .min,
-              children: [
-                const SizedBox(width: 20),
-                userInfo.face != null
-                    ? Stack(
-                        clipBehavior: .none,
-                        children: [
-                          NetworkImgLayer(
-                            src: userInfo.face,
-                            type: .avatar,
-                            width: 55,
-                            height: 55,
-                          ),
-                          if (isVip)
-                            Positioned(
-                              right: -1,
-                              bottom: -2,
-                              child: SvgPicture.asset(
-                                Assets.vipIcon,
-                                height: 19,
-                                semanticsLabel: "大会员",
+      return LiquidGlassCard(
+        margin: const .fromLTRB(14, 4, 14, 10),
+        borderRadius: const .all(.circular(20)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              borderRadius: const .vertical(top: .circular(20)),
+              onTap: controller.onLogin,
+              onLongPress: () {
+                Feedback.forLongPress(context);
+                controller.onLogin(true);
+              },
+              onSecondaryTap: PlatformUtils.isMobile
+                  ? null
+                  : () => controller.onLogin(true),
+              child: Padding(
+                padding: const .fromLTRB(18, 18, 18, 14),
+                child: Row(
+                  mainAxisSize: .min,
+                  children: [
+                    Container(
+                      padding: const .all(2.5),
+                      decoration: BoxDecoration(
+                        shape: .circle,
+                        border: Border.all(
+                          color: isVip
+                              ? theme.colorScheme.vipColor.withValues(
+                                  alpha: 0.75,
+                                )
+                              : glass.cardBorderColor,
+                          width: isVip ? 1.8 : 1,
+                        ),
+                      ),
+                      child: userInfo.face != null
+                          ? Stack(
+                              clipBehavior: .none,
+                              children: [
+                                NetworkImgLayer(
+                                  src: userInfo.face,
+                                  type: .avatar,
+                                  width: 56,
+                                  height: 56,
+                                ),
+                                if (isVip)
+                                  Positioned(
+                                    right: -1,
+                                    bottom: -2,
+                                    child: SvgPicture.asset(
+                                      Assets.vipIcon,
+                                      height: 19,
+                                      semanticsLabel: "大会员",
+                                    ),
+                                  ),
+                              ],
+                            )
+                          : ClipOval(
+                              child: Image.asset(
+                                width: 56,
+                                height: 56,
+                                cacheHeight: 56.cacheSize(context),
+                                Assets.avatarPlaceHolder,
+                                semanticLabel: "默认头像",
                               ),
                             ),
-                        ],
-                      )
-                    : ClipOval(
-                        child: Image.asset(
-                          width: 55,
-                          height: 55,
-                          cacheHeight: 55.cacheSize(context),
-                          Assets.avatarPlaceHolder,
-                          semanticLabel: "默认头像",
-                        ),
-                      ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: .min,
-                    mainAxisAlignment: .center,
-                    crossAxisAlignment: .start,
-                    children: [
-                      Row(
-                        spacing: 6,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: .min,
+                        mainAxisAlignment: .center,
+                        crossAxisAlignment: .start,
                         children: [
-                          Flexible(
-                            child: Text(
-                              userInfo.uname ?? '点击登录',
-                              style: theme.textTheme.titleMedium!.copyWith(
-                                height: 1,
-                                color: isVip && userInfo.vipType == 2
-                                    ? theme.colorScheme.vipColor
-                                    : null,
+                          Row(
+                            spacing: 6,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  userInfo.uname ?? '点击登录',
+                                  style: theme.textTheme.titleMedium!.copyWith(
+                                    height: 1.1,
+                                    fontWeight: FontWeight.w600,
+                                    color: isVip && userInfo.vipType == 2
+                                        ? theme.colorScheme.vipColor
+                                        : null,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: .ellipsis,
+                                ),
                               ),
-                              maxLines: 1,
-                              overflow: .ellipsis,
+                              BiliUtils.levelPicture(
+                                levelInfo?.currentLevel ?? 0,
+                                isSeniorMember: userInfo.isSeniorMember == 1,
+                                height: 11,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: '硬币 ',
+                                  style: coinLabelStyle,
+                                ),
+                                TextSpan(
+                                  text: userInfo.money?.toString() ?? '-',
+                                  style: coinValStyle,
+                                ),
+                                TextSpan(
+                                  text: "    经验 ",
+                                  style: coinLabelStyle,
+                                ),
+                                TextSpan(
+                                  text: levelInfo?.currentExp?.toString() ?? '-',
+                                  style: coinValStyle,
+                                ),
+                                TextSpan(
+                                  text: "/${levelInfo?.nextExp ?? '-'}",
+                                  style: coinLabelStyle,
+                                ),
+                              ],
                             ),
                           ),
-                          BiliUtils.levelPicture(
-                            levelInfo?.currentLevel ?? 0,
-                            isSeniorMember: userInfo.isSeniorMember == 1,
-                            height: 10,
+                          const SizedBox(height: 7),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 225),
+                            child: ClipRRect(
+                              borderRadius: const .all(.circular(999)),
+                              child: LinearProgressIndicator(
+                                minHeight: 4,
+                                value: hasLevel
+                                    ? (levelInfo.currentExp! /
+                                              levelInfo.nextExp!)
+                                          .clamp(0.0, 1.0)
+                                    : 0,
+                                backgroundColor: theme.colorScheme.outline
+                                    .withValues(alpha: 0.22),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  secondary,
+                                ),
+                                stopIndicatorColor: Colors.transparent,
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '硬币 ',
-                              style: coinLabelStyle,
-                            ),
-                            TextSpan(
-                              text: userInfo.money?.toString() ?? '-',
-                              style: coinValStyle,
-                            ),
-                            TextSpan(
-                              text: "      经验 ",
-                              style: coinLabelStyle,
-                            ),
-                            TextSpan(
-                              text: levelInfo?.currentExp?.toString() ?? '-',
-                              style: coinValStyle,
-                            ),
-                            TextSpan(
-                              text: "/${levelInfo?.nextExp ?? '-'}",
-                              style: coinLabelStyle,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 225),
-                        child: LinearProgressIndicator(
-                          minHeight: 2.25,
-                          value: hasLevel
-                              ? levelInfo.currentExp! / levelInfo.nextExp!
-                              : 0,
-                          backgroundColor: theme.colorScheme.outline.withValues(
-                            alpha: 0.4,
-                          ),
-                          valueColor: AlwaysStoppedAnimation<Color>(secondary),
-                          stopIndicatorColor: Colors.transparent,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 20),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: .spaceEvenly,
-            children: [
-              _btn(
-                count: userStat.dynamicCount,
-                countStyle: style,
-                name: '动态',
-                labelStyle: labelStyle,
-                onTap: () => controller.push('memberDynamics'),
+            Divider(
+              height: 0.6,
+              thickness: 0.6,
+              indent: 16,
+              endIndent: 16,
+              color: glass.hairlineColor,
+            ),
+            Padding(
+              padding: const .symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                children: [
+                  _btn(
+                    count: userStat.dynamicCount,
+                    countStyle: style,
+                    name: '动态',
+                    labelStyle: labelStyle,
+                    onTap: () => controller.push('memberDynamics'),
+                  ),
+                  _btn(
+                    count: userStat.following,
+                    countStyle: style,
+                    name: '关注',
+                    labelStyle: labelStyle,
+                    onTap: () => controller.push('follow'),
+                  ),
+                  _btn(
+                    count: userStat.follower,
+                    countStyle: style,
+                    name: '粉丝',
+                    labelStyle: labelStyle,
+                    onTap: () => controller.push('fan'),
+                  ),
+                ],
               ),
-              _btn(
-                count: userStat.following,
-                countStyle: style,
-                name: '关注',
-                labelStyle: labelStyle,
-                onTap: () => controller.push('follow'),
-              ),
-              _btn(
-                count: userStat.follower,
-                countStyle: style,
-                name: '粉丝',
-                labelStyle: labelStyle,
-                onTap: () => controller.push('fan'),
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       );
     });
   }
@@ -417,29 +495,26 @@ class _MediaPageState extends CommonPageState<MinePage>
     required TextStyle? labelStyle,
     required VoidCallback onTap,
   }) {
-    return Flexible(
+    return Expanded(
       child: InkWell(
         onTap: onTap,
-        borderRadius: Style.mdRadius,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 80),
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: Column(
-              spacing: 4,
-              mainAxisSize: .min,
-              mainAxisAlignment: .center,
-              children: [
-                Text(
-                  count?.toString() ?? '-',
-                  style: countStyle,
-                ),
-                Text(
-                  name,
-                  style: labelStyle,
-                ),
-              ],
-            ),
+        borderRadius: const .all(.circular(14)),
+        child: Padding(
+          padding: const .symmetric(vertical: 10),
+          child: Column(
+            spacing: 4,
+            mainAxisSize: .min,
+            mainAxisAlignment: .center,
+            children: [
+              Text(
+                count?.toString() ?? '-',
+                style: countStyle,
+              ),
+              Text(
+                name,
+                style: labelStyle,
+              ),
+            ],
           ),
         ),
       ),
@@ -580,10 +655,17 @@ class _MediaPageState extends CommonPageState<MinePage>
               ),
             ),
           ),
-          trailing: IconButton(
+          trailing: LiquidGlassIconButton(
+            size: 32,
+            variant: LiquidGlassVariant.subtle,
+            enableBlur: false,
             tooltip: '刷新',
             onPressed: tabCtr.onRefresh,
-            icon: const Icon(Icons.refresh, size: 20),
+            icon: Icon(
+              Icons.refresh_rounded,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         child,

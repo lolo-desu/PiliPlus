@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/loading_widget.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models_new/fav/fav_folder/list.dart';
@@ -135,9 +136,13 @@ class _FavPanelState extends State<FavPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final glass = LiquidGlassTheme.of(context);
     return Column(
       children: [
+        const SizedBox(height: 8),
+        const LiquidGlassDragHandle(),
         AppBar(
+          primary: false,
           backgroundColor: Colors.transparent,
           leading: IconButton(
             tooltip: '关闭',
@@ -170,10 +175,16 @@ class _FavPanelState extends State<FavPanel> {
             const SizedBox(width: 16),
           ],
         ),
+        Divider(
+          height: 0.6,
+          thickness: 0.6,
+          color: glass.hairlineColor,
+        ),
         Expanded(child: _buildBody),
         Divider(
-          height: 1,
-          color: colorScheme.outline.withValues(alpha: 0.1),
+          height: 0.6,
+          thickness: 0.6,
+          color: glass.hairlineColor,
         ),
         Padding(
           padding: .only(

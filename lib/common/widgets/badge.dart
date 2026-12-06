@@ -36,6 +36,8 @@ class PBadge extends StatelessWidget {
     this.padding,
   });
 
+  static const _capsuleRadius = BorderRadius.all(Radius.circular(999));
+
   @override
   Widget build(BuildContext context) {
     if (text.isNullOrEmpty) {
@@ -43,71 +45,92 @@ class PBadge extends StatelessWidget {
     }
 
     final colorScheme = ColorScheme.of(context);
+    final isDark = colorScheme.isDark;
 
     final Color bgColor;
     final Color color;
-    Color borderColor = Colors.transparent;
+    final Color borderColor;
+    double borderWidth = 0.5;
 
     switch (type) {
       case PBadgeType.primary:
-        bgColor = colorScheme.primary;
+        bgColor = colorScheme.primary.withValues(alpha: 0.90);
         color = colorScheme.onPrimary;
+        borderColor = Colors.white.withValues(alpha: 0.28);
       case PBadgeType.secondary:
-        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.5);
+        bgColor = colorScheme.secondaryContainer.withValues(
+          alpha: isDark ? 0.62 : 0.72,
+        );
         color = colorScheme.onSecondaryContainer;
+        borderColor = isDark
+            ? Colors.white.withValues(alpha: 0.14)
+            : colorScheme.primary.withValues(alpha: 0.16);
       case PBadgeType.gray:
-        bgColor = Colors.black45;
+        bgColor = const Color(0x8A101116);
         color = Colors.white;
+        borderColor = Colors.white.withValues(alpha: 0.22);
       case PBadgeType.error:
-        if (colorScheme.isDark) {
-          bgColor = colorScheme.errorContainer;
+        if (isDark) {
+          bgColor = colorScheme.errorContainer.withValues(alpha: 0.90);
           color = colorScheme.onErrorContainer;
         } else {
-          bgColor = colorScheme.error;
+          bgColor = colorScheme.error.withValues(alpha: 0.90);
           color = colorScheme.onError;
         }
+        borderColor = Colors.white.withValues(alpha: 0.22);
       case PBadgeType.line_primary:
         color = colorScheme.primary;
-        bgColor = Colors.transparent;
-        borderColor = colorScheme.primary;
+        bgColor = colorScheme.primary.withValues(alpha: isDark ? 0.14 : 0.08);
+        borderColor = colorScheme.primary.withValues(alpha: 0.55);
+        borderWidth = 0.7;
       case PBadgeType.line_secondary:
         color = colorScheme.secondary;
-        bgColor = Colors.transparent;
-        borderColor = colorScheme.secondary;
+        bgColor = colorScheme.secondary.withValues(alpha: isDark ? 0.14 : 0.08);
+        borderColor = colorScheme.secondary.withValues(alpha: 0.55);
+        borderWidth = 0.7;
       case PBadgeType.free:
-        bgColor = colorScheme.freeColor;
+        bgColor = colorScheme.freeColor.withValues(alpha: 0.92);
         color = Colors.white;
+        borderColor = Colors.white.withValues(alpha: 0.28);
       case PBadgeType.shop:
-        bgColor = colorScheme.secondaryContainer.withValues(alpha: 0.5);
+        bgColor = colorScheme.secondaryContainer.withValues(
+          alpha: isDark ? 0.55 : 0.65,
+        );
         color = colorScheme.onSurfaceVariant;
+        borderColor = isDark
+            ? Colors.white.withValues(alpha: 0.12)
+            : Colors.black.withValues(alpha: 0.08);
     }
 
-    const defPaddingStyle = EdgeInsets.symmetric(vertical: 2, horizontal: 3);
-    final BorderRadius br = size == .small
-        ? const .all(.circular(3))
-        : const .all(.circular(4));
+    final defPaddingStyle = size == .small
+        ? const EdgeInsets.symmetric(vertical: 2, horizontal: 5)
+        : const EdgeInsets.symmetric(vertical: 2.5, horizontal: 6);
 
-    Widget content = Container(
-      padding: padding ?? defPaddingStyle,
+    final Widget content = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: br,
+        borderRadius: _capsuleRadius,
         color: bgColor,
-        border: .all(color: borderColor),
+        border: Border.all(color: borderColor, width: borderWidth),
       ),
-      child: Text(
-        text!,
-        textScaler: textScaleFactor != null ? .linear(textScaleFactor!) : null,
-        style: TextStyle(
-          height: 1,
-          fontSize: fontSize,
-          color: color,
-          fontWeight: isBold ? FontWeight.bold : null,
-        ),
-        strutStyle: StrutStyle(
-          leading: 0,
-          height: 1,
-          fontSize: fontSize,
-          fontWeight: isBold ? FontWeight.bold : null,
+      child: Padding(
+        padding: padding ?? defPaddingStyle,
+        child: Text(
+          text!,
+          textScaler: textScaleFactor != null
+              ? .linear(textScaleFactor!)
+              : null,
+          style: TextStyle(
+            height: 1,
+            fontSize: fontSize,
+            color: color,
+            fontWeight: isBold ? FontWeight.w600 : null,
+          ),
+          strutStyle: StrutStyle(
+            leading: 0,
+            height: 1,
+            fontSize: fontSize,
+            fontWeight: isBold ? FontWeight.w600 : null,
+          ),
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
@@ -19,6 +20,7 @@ import 'package:PiliPlus/common/widgets/sliver/video_header.dart';
 import 'package:PiliPlus/common/widgets/svg/play_icon.dart';
 import 'package:PiliPlus/models/common/episode_panel_type.dart';
 import 'package:PiliPlus/models/common/pgc_episode_type.dart';
+import 'package:PiliPlus/models/common/sponsor_block/segment_model.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/result.dart';
 import 'package:PiliPlus/models_new/video/video_tag/data.dart';
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
@@ -625,88 +627,104 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       icon = Icons.play_arrow_rounded;
       playStat = '继续';
     }
-    final playBtn = Row(
-      spacing: 2,
-      mainAxisSize: .min,
-      children: [
-        Icon(icon, color: colorScheme.primary),
-        Text(
-          '$playStat播放',
-          style: TextStyle(color: colorScheme.primary),
-        ),
-      ],
+    final playBtn = LiquidGlassPill(
+      variant: LiquidGlassVariant.subtle,
+      enableBlur: false,
+      showShadow: false,
+      tintColor: colorScheme.primary,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: Row(
+        spacing: 2,
+        mainAxisSize: .min,
+        children: [
+          Icon(icon, size: 19, color: colorScheme.primary),
+          Text(
+            '$playStat播放',
+            style: TextStyle(
+              color: colorScheme.primary,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
     return Opacity(
-      opacity: videoDetailController.scrollRatio.value,
-      child: Container(
-        color: colorScheme.surface,
-        alignment: .topCenter,
-        child: SizedBox(
-          height: kToolbarHeight,
-          child: Stack(
-            clipBehavior: .none,
-            children: [
-              Align(
-                alignment: .centerLeft,
-                child: Row(
-                  mainAxisSize: .min,
-                  children: [
-                    SizedBox(
-                      width: 42,
-                      height: 34,
-                      child: IconButton(
-                        tooltip: '返回',
-                        icon: Icon(
-                          FontAwesomeIcons.arrowLeft,
-                          size: 15,
-                          color: colorScheme.onSurface,
-                        ),
-                        onPressed: Get.back,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 42,
-                      height: 34,
-                      child: IconButton(
-                        tooltip: '返回主页',
-                        icon: Icon(
-                          FontAwesomeIcons.house,
-                          size: 15,
-                          color: colorScheme.onSurface,
-                        ),
-                        onPressed:
-                            videoDetailController.plPlayerController.onCloseAll,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Center(child: playBtn),
-              Align(
-                alignment: .centerRight,
-                child: videoDetailController.playedTime == null
-                    ? _moreBtn(colorScheme.onSurface)
-                    : SizedBox(
+      opacity: scrollRatio,
+      child: LiquidGlassHeader(
+        enableBlur: scrollRatio > 0.05,
+        child: Align(
+          alignment: .topCenter,
+          child: SizedBox(
+            height: kToolbarHeight,
+            child: Stack(
+              clipBehavior: .none,
+              children: [
+                Align(
+                  alignment: .centerLeft,
+                  child: Row(
+                    mainAxisSize: .min,
+                    children: [
+                      SizedBox(
                         width: 42,
                         height: 34,
                         child: IconButton(
-                          tooltip: "更多设置",
-                          style: const ButtonStyle(
-                            padding: WidgetStatePropertyAll(EdgeInsets.zero),
-                          ),
-                          onPressed: () =>
-                              (videoDetailController.headerCtrKey.currentState
-                                      as HeaderControlState?)
-                                  ?.showSettingSheet(),
+                          tooltip: '返回',
                           icon: Icon(
-                            Icons.more_vert_outlined,
-                            size: 19,
+                            FontAwesomeIcons.arrowLeft,
+                            size: 15,
                             color: colorScheme.onSurface,
                           ),
+                          onPressed: Get.back,
                         ),
                       ),
-              ),
-            ],
+                      SizedBox(
+                        width: 42,
+                        height: 34,
+                        child: IconButton(
+                          tooltip: '返回主页',
+                          icon: Icon(
+                            FontAwesomeIcons.house,
+                            size: 15,
+                            color: colorScheme.onSurface,
+                          ),
+                          onPressed: videoDetailController
+                              .plPlayerController
+                              .onCloseAll,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Center(child: playBtn),
+                Align(
+                  alignment: .centerRight,
+                  child: videoDetailController.playedTime == null
+                      ? _moreBtn(colorScheme.onSurface)
+                      : SizedBox(
+                          width: 42,
+                          height: 34,
+                          child: IconButton(
+                            tooltip: "更多设置",
+                            style: const ButtonStyle(
+                              padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                            ),
+                            onPressed: () =>
+                                (videoDetailController
+                                            .headerCtrKey
+                                            .currentState
+                                        as HeaderControlState?)
+                                    ?.showSettingSheet(),
+                            icon: Icon(
+                              Icons.more_vert_outlined,
+                              size: 19,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1372,11 +1390,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
     }
 
+    final glass = LiquidGlassTheme.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: theme.dividerColor.withValues(alpha: 0.1),
+            color: glass.hairlineColor,
+            width: 0.6,
           ),
         ),
       ),
@@ -1396,22 +1416,25 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ),
                 ),
               ),
-            SizedBox(
-              height: 32,
-              child: TextButton(
-                style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(.zero),
-                ),
-                onPressed: videoDetailController.showShootDanmakuSheet,
+            LiquidGlassPill(
+              variant: LiquidGlassVariant.subtle,
+              enableBlur: false,
+              showShadow: false,
+              height: 30,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              onTap: videoDetailController.showShootDanmakuSheet,
+              child: Center(
                 child: Text(
                   '发弹幕',
                   style: TextStyle(
                     fontSize: 12,
+                    fontWeight: FontWeight.w500,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
             ),
+            const SizedBox(width: 4),
             SizedBox.square(
               dimension: 38,
               child: Obx(
@@ -1494,7 +1517,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           Positioned(
             left: 16,
             bottom: isFullScreen ? max(75, maxHeight * 0.25) : 75,
-            width: MediaQuery.textScalerOf(context).scale(120),
+            width: MediaQuery.textScalerOf(context).scale(168),
             child: AnimatedList(
               padding: EdgeInsets.zero,
               key: videoDetailController.listKey,
@@ -1502,7 +1525,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               shrinkWrap: true,
               initialItemCount: videoDetailController.listData.length,
               itemBuilder: (context, index, animation) {
-                return videoDetailController.buildItem(
+                return _buildOverlayToastItem(
                   videoDetailController.listData[index],
                   animation,
                 );
@@ -1565,30 +1588,27 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           .first
                           .choices!
                           .map((item) {
-                            return FilledButton.tonal(
-                              style: FilledButton.styleFrom(
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: .all(.circular(6)),
-                                ),
-                                backgroundColor: theme
-                                    .colorScheme
-                                    .secondaryContainer
-                                    .withValues(alpha: 0.8),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 15,
-                                  vertical: 10,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            return LiquidGlassPill(
+                              variant: LiquidGlassVariant.clear,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
                               ),
-                              onPressed: () {
+                              onTap: () {
                                 ugcIntroController.onChangeEpisode(
                                   item,
                                   isStein: true,
                                 );
                                 videoDetailController.getSteinEdgeInfo(item.id);
                               },
-                              child: Text(item.option!),
+                              child: Text(
+                                item.option!,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             );
                           })
                           .toList(),
@@ -1604,6 +1624,72 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildOverlayToastItem(Object item, Animation<double> animation) {
+    final label = item is SegmentModel
+        ? '跳过: ${item.segmentType.shortTitle}'
+        : '上次看到第${(item as int) + 1}P，点击跳转';
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SlideTransition(
+        position: animation.drive(
+          Tween<Offset>(
+            begin: const Offset(-1.0, 0.0),
+            end: Offset.zero,
+          ).chain(CurveTween(curve: LiquidGlassMotion.springCurve)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: GestureDetector(
+            onHorizontalDragUpdate: (DragUpdateDetails details) {
+              if (details.delta.dx < 0) {
+                videoDetailController.onRemoveItem(
+                  videoDetailController.listData.indexOf(item),
+                  item,
+                );
+              }
+            },
+            child: LiquidGlassPill(
+              variant: LiquidGlassVariant.clear,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              onTap: () {
+                if (item is int) {
+                  try {
+                    final part =
+                        ugcIntroController.videoDetail.value.pages![item];
+                    ugcIntroController.onChangeEpisode(part);
+                    SmartDialog.showToast('已跳至第${item + 1}P');
+                  } catch (e) {
+                    if (kDebugMode) debugPrint('$e');
+                    SmartDialog.showToast('跳转失败');
+                  }
+                  videoDetailController.onRemoveItem(
+                    videoDetailController.listData.indexOf(item),
+                    item,
+                  );
+                } else if (item is SegmentModel) {
+                  videoDetailController
+                    ..onSkip(item)
+                    ..onRemoveItem(
+                      videoDetailController.listData.indexOf(item),
+                      item,
+                    );
+                }
+              },
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1698,36 +1784,39 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         body: child,
         playlist: Padding(
           padding: .only(left: 12, right: 12, bottom: 12 + padding.bottom),
-          child: Material(
-            type: .transparency,
-            child: InkWell(
-              onTap: () => videoDetailController.showMediaListPanel(context),
-              borderRadius: const .all(.circular(14)),
-              child: Container(
-                height: 54,
-                padding: const .symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: colorScheme.secondaryContainer.withValues(alpha: 0.95),
-                  borderRadius: const .all(.circular(14)),
+          child: LiquidGlassSurface(
+            variant: LiquidGlassVariant.prominent,
+            borderRadius: const BorderRadius.all(Radius.circular(20)),
+            tintColor: colorScheme.primary,
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            onTap: () => videoDetailController.showMediaListPanel(context),
+            child: Row(
+              spacing: 10,
+              children: [
+                Icon(
+                  Icons.playlist_play,
+                  size: 24,
+                  color: colorScheme.primary,
                 ),
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    const Icon(Icons.playlist_play, size: 24),
-                    Expanded(
-                      child: Text(
-                        videoDetailController.watchLaterTitle,
-                        style: TextStyle(
-                          color: colorScheme.onSecondaryContainer,
-                          fontWeight: .bold,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
+                Expanded(
+                  child: Text(
+                    videoDetailController.watchLaterTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colorScheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
                     ),
-                    const Icon(Icons.keyboard_arrow_up_rounded, size: 26),
-                  ],
+                  ),
                 ),
-              ),
+                Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  size: 26,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ],
             ),
           ),
         ),
@@ -1869,6 +1958,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       type: type,
       episodeType: episodeType,
       isSidePanel: false,
+      isModal: isModal,
       enableSlide: !isModal,
       onReverse: () => onReversePlay(isSeason: type == .season),
       introController: introController,

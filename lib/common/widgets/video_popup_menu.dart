@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/http/user.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/home/rcmd/result.dart';
@@ -75,7 +76,9 @@ class VideoPopupMenu extends StatelessWidget {
                           showDialog(
                             context: context,
                             builder: (context) => Dialog(
-                              child: Padding(
+                              backgroundColor: Colors.transparent,
+                              elevation: 0,
+                              child: LiquidGlassModalContainer(
                                 padding: const .symmetric(vertical: 14),
                                 child: AiConclusionPanel.buildContent(
                                   context,
@@ -122,6 +125,11 @@ class VideoPopupMenu extends StatelessWidget {
                         Widget actionButton(Reason? r, Reason? f) {
                           return SearchText(
                             text: r?.name ?? f?.name ?? '未知',
+                            borderRadius: const .all(.circular(999)),
+                            padding: const .symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
                             onTap: (_) async {
                               Get.back();
                               SmartDialog.showLoading(msg: '正在提交');
@@ -147,115 +155,165 @@ class VideoPopupMenu extends StatelessWidget {
                         showDialog(
                           context: context,
                           builder: (context) {
-                            return SimpleDialog(
-                              contentPadding: const .fromLTRB(24, 16, 24, 24),
-                              children: [
-                                if (tp.dislikeReasons != null) ...[
-                                  const Text('我不想看'),
-                                  const SizedBox(height: 5),
-                                  Wrap(
-                                    spacing: 8.0,
-                                    runSpacing: 8.0,
-                                    children: tp.dislikeReasons!
-                                        .map((item) => actionButton(item, null))
-                                        .toList(),
-                                  ),
-                                ],
-                                if (tp.feedbacks != null) ...[
-                                  const SizedBox(height: 5),
-                                  const Text('反馈'),
-                                  const SizedBox(height: 5),
-                                  Wrap(
-                                    spacing: 8.0,
-                                    runSpacing: 8.0,
-                                    children: tp.feedbacks!
-                                        .map((item) => actionButton(null, item))
-                                        .toList(),
-                                  ),
-                                ],
-                                const Divider(),
-                                Center(
-                                  child: FilledButton.tonal(
-                                    onPressed: () async {
-                                      SmartDialog.showLoading(
-                                        msg: '正在提交',
-                                      );
-                                      final res =
-                                          await VideoHttp.feedDislikeCancel(
-                                            id: item.param!,
-                                            goto: item.goto!,
-                                          );
-                                      SmartDialog.dismiss();
-                                      SmartDialog.showToast(
-                                        res.isSuccess ? "成功" : res.toString(),
-                                      );
-                                      Get.back();
-                                    },
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                    ),
-                                    child: const Text("撤销"),
+                            final dialogTheme = Theme.of(context);
+                            return Dialog(
+                              backgroundColor: Colors.transparent,
+                              elevation: 0,
+                              child: LiquidGlassModalContainer(
+                                padding: const .fromLTRB(22, 18, 22, 20),
+                                child: SingleChildScrollView(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (tp.dislikeReasons != null) ...[
+                                        Text(
+                                          '我不想看',
+                                          style: dialogTheme
+                                              .textTheme
+                                              .titleSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Wrap(
+                                          spacing: 8.0,
+                                          runSpacing: 8.0,
+                                          children: tp.dislikeReasons!
+                                              .map(
+                                                (item) =>
+                                                    actionButton(item, null),
+                                              )
+                                              .toList(),
+                                        ),
+                                      ],
+                                      if (tp.feedbacks != null) ...[
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          '反馈',
+                                          style: dialogTheme
+                                              .textTheme
+                                              .titleSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Wrap(
+                                          spacing: 8.0,
+                                          runSpacing: 8.0,
+                                          children: tp.feedbacks!
+                                              .map(
+                                                (item) =>
+                                                    actionButton(null, item),
+                                              )
+                                              .toList(),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 12),
+                                      const Divider(),
+                                      const SizedBox(height: 8),
+                                      Center(
+                                        child: FilledButton.tonal(
+                                          onPressed: () async {
+                                            SmartDialog.showLoading(
+                                              msg: '正在提交',
+                                            );
+                                            final res =
+                                                await VideoHttp.feedDislikeCancel(
+                                                  id: item.param!,
+                                                  goto: item.goto!,
+                                                );
+                                            SmartDialog.dismiss();
+                                            SmartDialog.showToast(
+                                              res.isSuccess
+                                                  ? "成功"
+                                                  : res.toString(),
+                                            );
+                                            Get.back();
+                                          },
+                                          style: FilledButton.styleFrom(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                          ),
+                                          child: const Text("撤销"),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
+                              ),
                             );
                           },
                         );
                       } else {
                         showDialog(
                           context: context,
-                          builder: (context) => SimpleDialog(
-                            contentPadding: const .all(24),
-                            children: [
-                              const Center(child: Text("web端暂不支持精细选择")),
-                              const SizedBox(height: 5),
-                              Wrap(
-                                spacing: 5.0,
-                                runSpacing: 2.0,
-                                alignment: .center,
+                          builder: (context) => Dialog(
+                            backgroundColor: Colors.transparent,
+                            elevation: 0,
+                            child: LiquidGlassModalContainer(
+                              padding: const .all(22),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  FilledButton.tonal(
-                                    onPressed: () async {
-                                      Get.back();
-                                      SmartDialog.showLoading(msg: '正在提交');
-                                      final res = await VideoHttp.dislikeVideo(
-                                        bvid: videoItem.bvid!,
-                                        type: true,
-                                      );
-                                      SmartDialog.dismiss();
-                                      if (res.isSuccess) {
-                                        SmartDialog.showToast('点踩成功');
-                                        onRemove?.call();
-                                      } else {
-                                        res.toast();
-                                      }
-                                    },
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: .compact,
-                                    ),
-                                    child: const Text("点踩"),
-                                  ),
-                                  FilledButton.tonal(
-                                    onPressed: () async {
-                                      Get.back();
-                                      SmartDialog.showLoading(msg: '正在提交');
-                                      final res = await VideoHttp.dislikeVideo(
-                                        bvid: videoItem.bvid!,
-                                        type: false,
-                                      );
-                                      SmartDialog.dismiss();
-                                      SmartDialog.showToast(
-                                        res.isSuccess ? '取消踩' : res.toString(),
-                                      );
-                                    },
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: .compact,
-                                    ),
-                                    child: const Text("撤销"),
+                                  const Text("web端暂不支持精细选择"),
+                                  const SizedBox(height: 14),
+                                  Wrap(
+                                    spacing: 10.0,
+                                    runSpacing: 6.0,
+                                    alignment: .center,
+                                    children: [
+                                      FilledButton.tonal(
+                                        onPressed: () async {
+                                          Get.back();
+                                          SmartDialog.showLoading(msg: '正在提交');
+                                          final res =
+                                              await VideoHttp.dislikeVideo(
+                                                bvid: videoItem.bvid!,
+                                                type: true,
+                                              );
+                                          SmartDialog.dismiss();
+                                          if (res.isSuccess) {
+                                            SmartDialog.showToast('点踩成功');
+                                            onRemove?.call();
+                                          } else {
+                                            res.toast();
+                                          }
+                                        },
+                                        style: FilledButton.styleFrom(
+                                          visualDensity: .compact,
+                                        ),
+                                        child: const Text("点踩"),
+                                      ),
+                                      FilledButton.tonal(
+                                        onPressed: () async {
+                                          Get.back();
+                                          SmartDialog.showLoading(msg: '正在提交');
+                                          final res =
+                                              await VideoHttp.dislikeVideo(
+                                                bvid: videoItem.bvid!,
+                                                type: false,
+                                              );
+                                          SmartDialog.dismiss();
+                                          SmartDialog.showToast(
+                                            res.isSuccess
+                                                ? '取消踩'
+                                                : res.toString(),
+                                          );
+                                        },
+                                        style: FilledButton.styleFrom(
+                                          visualDensity: .compact,
+                                        ),
+                                        child: const Text("撤销"),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
+                            ),
                           ),
                         );
                       }
@@ -267,47 +325,69 @@ class VideoPopupMenu extends StatelessWidget {
                     () => showDialog(
                       context: context,
                       builder: (context) {
-                        return AlertDialog(
-                          title: const Text('提示'),
-                          content: Text(
-                            '确定拉黑:${videoItem.owner.name}(${videoItem.owner.mid})?'
-                            '\n\n注：被拉黑的Up可以在隐私设置-黑名单管理中解除',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () {
-                                Get.back();
-                                Pref.setBlackMid(videoItem.owner.mid!);
-                                onRemove?.call();
-                              },
-                              child: const Text('本地屏蔽'),
-                            ),
-                            TextButton(
-                              onPressed: Get.back,
-                              child: Text(
-                                '取消',
-                                style: TextStyle(
-                                  color: ColorScheme.of(context).outline,
+                        final dialogTheme = Theme.of(context);
+                        return Dialog(
+                          backgroundColor: Colors.transparent,
+                          elevation: 0,
+                          child: LiquidGlassModalContainer(
+                            padding: const .fromLTRB(22, 20, 22, 14),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '提示',
+                                  style: dialogTheme.dialogTheme.titleTextStyle,
                                 ),
-                              ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  '确定拉黑:${videoItem.owner.name}(${videoItem.owner.mid})?'
+                                  '\n\n注：被拉黑的Up可以在隐私设置-黑名单管理中解除',
+                                ),
+                                const SizedBox(height: 18),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    TextButton(
+                                      onPressed: () {
+                                        Get.back();
+                                        Pref.setBlackMid(videoItem.owner.mid!);
+                                        onRemove?.call();
+                                      },
+                                      child: const Text('本地屏蔽'),
+                                    ),
+                                    TextButton(
+                                      onPressed: Get.back,
+                                      child: Text(
+                                        '取消',
+                                        style: TextStyle(
+                                          color: ColorScheme.of(
+                                            context,
+                                          ).outline,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () async {
+                                        Get.back();
+                                        final res = await VideoHttp.relationMod(
+                                          mid: videoItem.owner.mid!,
+                                          act: 5,
+                                          reSrc: 11,
+                                        );
+                                        if (res.isSuccess) {
+                                          onRemove?.call();
+                                        } else {
+                                          res.toast();
+                                        }
+                                      },
+                                      child: const Text('确认'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            TextButton(
-                              onPressed: () async {
-                                Get.back();
-                                final res = await VideoHttp.relationMod(
-                                  mid: videoItem.owner.mid!,
-                                  act: 5,
-                                  reSrc: 11,
-                                );
-                                if (res.isSuccess) {
-                                  onRemove?.call();
-                                } else {
-                                  res.toast();
-                                }
-                              },
-                              child: const Text('确认'),
-                            ),
-                          ],
+                          ),
                         );
                       },
                     ),

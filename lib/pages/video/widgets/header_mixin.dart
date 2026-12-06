@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
@@ -84,7 +85,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
           thumbColor: theme.colorScheme.primary,
           activeTrackColor: theme.colorScheme.primary,
           inactiveTrackColor: theme.colorScheme.onInverseSurface,
-          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.0),
+          thumbShape: const LiquidGlassSliderThumbShape(enabledThumbRadius: 8.0),
         );
 
         void updateLineHeight(double val) {
@@ -161,25 +162,21 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
         }
 
         return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: SliderTheme(
-                data: sliderTheme,
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    const SizedBox(
-                      height: 45,
-                      child: Center(
-                        child: Text('弹幕设置', style: TextStyle(fontSize: 14)),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SliderTheme(
+            data: sliderTheme,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                const SizedBox(height: 8),
+                const LiquidGlassDragHandle(),
+                const SizedBox(
+                  height: 44,
+                  child: Center(
+                    child: Text('弹幕设置', style: TextStyle(fontSize: 14)),
+                  ),
+                ),
+                const SizedBox(height: 8),
                     if (!isLive) ...[
                       Row(
                         mainAxisAlignment: .spaceBetween,
@@ -453,9 +450,7 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
                   ],
                 ),
               ),
-            ),
-          ),
-        );
+            );
       },
     )?.whenComplete(
       () => DanmakuOptions.save(plPlayerController.danmakuOpacity.value),

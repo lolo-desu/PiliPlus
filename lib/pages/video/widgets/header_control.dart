@@ -7,6 +7,7 @@ import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/danmaku.dart';
@@ -364,15 +365,14 @@ class HeaderControlState extends State<HeaderControl>
       (context, setState) {
         final theme = Theme.of(context);
 
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              children: [
+        return Column(
+          children: [
+            const SizedBox(height: 8),
+            const LiquidGlassDragHandle(),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                children: [
                 ListTile(
                   dense: true,
                   onTap: () {
@@ -764,7 +764,8 @@ class HeaderControlState extends State<HeaderControl>
                 ),
               ],
             ),
-          ),
+            ),
+          ],
         );
       },
     );
@@ -885,17 +886,16 @@ class HeaderControlState extends State<HeaderControl>
     showBottomSheet(
       (context, setState) {
         final theme = Theme.of(context);
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 45,
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 8),
+                  const LiquidGlassDragHandle(),
+                  SizedBox(
+                    height: 44,
                     child: GestureDetector(
                       onTap: () => SmartDialog.showToast(
                         '标灰画质需要bilibili会员（已是会员？请关闭无痕模式）；4k和杜比视界播放效果可能不佳',
@@ -914,14 +914,26 @@ class HeaderControlState extends State<HeaderControl>
                       ),
                     ),
                   ),
-                ),
-                SliverList.builder(
-                  itemCount: videoFormat.length,
-                  itemBuilder: (context, index) {
-                    final item = videoFormat[index];
-                    final isCurr = currentVideoQa.code == item.quality;
-                    return ListTile(
+                ],
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              sliver: SliverList.builder(
+                itemCount: videoFormat.length,
+                itemBuilder: (context, index) {
+                  final item = videoFormat[index];
+                  final isCurr = currentVideoQa.code == item.quality;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: ListTile(
                       dense: true,
+                      shape: const RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(14)),
+                      ),
+                      tileColor: isCurr
+                          ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                          : null,
                       onTap: () async {
                         if (isCurr) {
                           return;
@@ -949,9 +961,17 @@ class HeaderControlState extends State<HeaderControl>
                       // 可能包含会员解锁画质
                       enabled: availableQa.contains(item.quality),
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
+                        horizontal: 16,
                       ),
-                      title: Text(item.newDesc!),
+                      title: Text(
+                        item.newDesc!,
+                        style: isCurr
+                            ? TextStyle(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              )
+                            : null,
+                      ),
                       trailing: isCurr
                           ? Icon(
                               Icons.done,
@@ -961,12 +981,12 @@ class HeaderControlState extends State<HeaderControl>
                               item.format!,
                               style: subTitleStyle,
                             ),
-                    );
-                  },
-                ),
-              ],
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -979,29 +999,40 @@ class HeaderControlState extends State<HeaderControl>
     showBottomSheet(
       (context, setState) {
         final theme = Theme.of(context);
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            child: CustomScrollView(
-              slivers: [
-                const SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 45,
+        return CustomScrollView(
+          slivers: [
+            const SliverToBoxAdapter(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(height: 8),
+                  LiquidGlassDragHandle(),
+                  SizedBox(
+                    height: 44,
                     child: Center(
                       child: Text('选择音质', style: titleStyle),
                     ),
                   ),
-                ),
-                SliverList.builder(
-                  itemCount: audio.length,
-                  itemBuilder: (context, index) {
-                    final item = audio[index];
-                    final isCurr = currentAudioQa.code == item.id;
-                    return ListTile(
+                ],
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              sliver: SliverList.builder(
+                itemCount: audio.length,
+                itemBuilder: (context, index) {
+                  final item = audio[index];
+                  final isCurr = currentAudioQa.code == item.id;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: ListTile(
                       dense: true,
+                      shape: const RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(14)),
+                      ),
+                      tileColor: isCurr
+                          ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                          : null,
                       onTap: () async {
                         if (isCurr) {
                           return;
@@ -1027,9 +1058,17 @@ class HeaderControlState extends State<HeaderControl>
                         }
                       },
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 20,
+                        horizontal: 16,
                       ),
-                      title: Text(item.quality),
+                      title: Text(
+                        item.quality,
+                        style: isCurr
+                            ? TextStyle(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              )
+                            : null,
+                      ),
                       subtitle: Text(
                         item.codecs!,
                         style: subTitleStyle,
@@ -1040,12 +1079,12 @@ class HeaderControlState extends State<HeaderControl>
                               color: theme.colorScheme.primary,
                             )
                           : null,
-                    );
-                  },
-                ),
-              ],
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -1068,31 +1107,42 @@ class HeaderControlState extends State<HeaderControl>
     showBottomSheet(
       (context, setState) {
         final colorScheme = ColorScheme.of(context);
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            child: Column(
-              children: [
-                const SizedBox(
-                  height: 45,
-                  child: Center(
-                    child: Text('选择解码格式', style: titleStyle),
-                  ),
-                ),
-                Expanded(
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverList.builder(
-                        itemCount: list.length,
-                        itemBuilder: (context, index) {
-                          final item = list[index];
-                          final format = VideoDecodeFormatType.fromString(item);
-                          final isCurr = curCodecs.any(item.startsWith);
-                          return ListTile(
+        return Column(
+          children: [
+            const SizedBox(height: 8),
+            const LiquidGlassDragHandle(),
+            const SizedBox(
+              height: 44,
+              child: Center(
+                child: Text('选择解码格式', style: titleStyle),
+              ),
+            ),
+            Expanded(
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    sliver: SliverList.builder(
+                      itemCount: list.length,
+                      itemBuilder: (context, index) {
+                        final item = list[index];
+                        final format = VideoDecodeFormatType.fromString(item);
+                        final isCurr = curCodecs.any(item.startsWith);
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: ListTile(
                             dense: true,
+                            shape: const RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(14),
+                              ),
+                            ),
+                            tileColor: isCurr
+                                ? colorScheme.primary.withValues(alpha: 0.14)
+                                : null,
                             onTap: () {
                               if (isCurr) return;
                               Get.back();
@@ -1101,21 +1151,29 @@ class HeaderControlState extends State<HeaderControl>
                                 ..updatePlayer();
                               SmartDialog.showToast("解码已变为：${format.name}");
                             },
-                            contentPadding: const .symmetric(horizontal: 20),
-                            title: Text(format.description),
+                            contentPadding: const .symmetric(horizontal: 16),
+                            title: Text(
+                              format.description,
+                              style: isCurr
+                                  ? TextStyle(
+                                      color: colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    )
+                                  : null,
+                            ),
                             subtitle: Text(item, style: subTitleStyle),
                             trailing: isCurr
                                 ? Icon(Icons.done, color: colorScheme.primary)
                                 : null,
-                          );
-                        },
-                      ),
-                    ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -1256,7 +1314,7 @@ class HeaderControlState extends State<HeaderControl>
           thumbColor: theme.colorScheme.primary,
           activeTrackColor: theme.colorScheme.primary,
           inactiveTrackColor: theme.colorScheme.onInverseSurface,
-          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.0),
+          thumbShape: const LiquidGlassSliderThumbShape(enabledThumbRadius: 8.0),
         );
 
         void updateStrokeWidth(double val) {
@@ -1309,23 +1367,19 @@ class HeaderControlState extends State<HeaderControl>
         }
 
         return Padding(
-          padding: const EdgeInsets.all(12),
-          child: Material(
-            clipBehavior: Clip.hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: SliderTheme(
-                data: sliderTheme,
-                child: ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    const SizedBox(
-                      height: 45,
-                      child: Center(child: Text('字幕设置', style: titleStyle)),
-                    ),
-                    const SizedBox(height: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SliderTheme(
+            data: sliderTheme,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                const SizedBox(height: 8),
+                const LiquidGlassDragHandle(),
+                const SizedBox(
+                  height: 44,
+                  child: Center(child: Text('字幕设置', style: titleStyle)),
+                ),
+                const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1462,9 +1516,7 @@ class HeaderControlState extends State<HeaderControl>
                   ],
                 ),
               ),
-            ),
-          ),
-        );
+            );
       },
     )?.whenComplete(plPlayerController.putSubtitleSettings);
   }
@@ -1473,57 +1525,46 @@ class HeaderControlState extends State<HeaderControl>
     final ctr = plPlayerController.danmakuController;
     if (ctr == null) return;
     showBottomSheet((context, setState) {
-      final theme = Theme.of(context);
-      return Container(
-        margin: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: const BorderRadius.all(Radius.circular(12)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              height: 45,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                  ),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('弹幕列表'),
-                  iconButton(
-                    onPressed: () => setState(() {}),
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Material(
-                type: .transparency,
-                clipBehavior: .hardEdge,
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(12),
-                ),
-                child: CustomScrollView(
-                  slivers: [
-                    ?_buildDanmakuList(ctr.staticDanmaku.nonNulls.toList()),
-                    ?_buildDanmakuList(
-                      ctr.scrollDanmaku.expand((e) => e).toList(),
-                    ),
-                    ?_buildDanmakuList(ctr.specialDanmaku.toList()),
-                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                  ],
+      final glass = LiquidGlassTheme.of(context);
+      return Column(
+        children: [
+          const SizedBox(height: 8),
+          const LiquidGlassDragHandle(),
+          Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: glass.hairlineColor,
+                  width: 0.6,
                 ),
               ),
             ),
-          ],
-        ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('弹幕列表'),
+                iconButton(
+                  onPressed: () => setState(() {}),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                ?_buildDanmakuList(ctr.staticDanmaku.nonNulls.toList()),
+                ?_buildDanmakuList(
+                  ctr.scrollDanmaku.expand((e) => e).toList(),
+                ),
+                ?_buildDanmakuList(ctr.specialDanmaku.toList()),
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+              ],
+            ),
+          ),
+        ],
       );
     });
   }

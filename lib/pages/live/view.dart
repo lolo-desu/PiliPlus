@@ -1,9 +1,9 @@
 import 'package:PiliPlus/common/skeleton/video_card_v.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
-import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/button/more_btn.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
@@ -76,36 +76,49 @@ class _LivePageState extends State<LivePage>
     final list = data.second?.cardData?.areaEntranceV3?.list;
     if (list == null) return const SliverToBoxAdapter();
 
-    final areaHeight = 10.0 + textScaler.scale(14);
-    final area = _buildLiveArea(list, areaHeight);
+    final glass = LiquidGlassTheme.of(context);
+    final areaHeight = 14.0 + textScaler.scale(14);
+    final area = _buildLiveArea(list, areaHeight, glass);
 
     final follow = data.first;
     if (follow != null) {
       return LiveSliverPinnedHeader(
         areaHeight: areaHeight + 16 /* padding */,
-        backgroundColor: colorScheme.surface,
+        backgroundColor: Colors.transparent,
         callback: controller.onTopHeightChanged,
         child: Column(
-          children: [..._buildFollowList(follow), area],
+          children: [
+            ColoredBox(
+              color: glass.canvasColor,
+              child: Column(children: _buildFollowList(follow).toList()),
+            ),
+            area,
+          ],
         ),
       );
     }
 
     controller.onTopHeightChanged(0.0);
     return SliverPinnedHeader(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: Colors.transparent,
       child: area,
     );
   }
 
-  Widget _buildLiveArea(List<CardLiveItem> list, double areaHeight) {
-    return Padding(
+  Widget _buildLiveArea(
+    List<CardLiveItem> list,
+    double areaHeight,
+    LiquidGlassTheme glass,
+  ) {
+    return LiquidGlassHeader(
+      variant: LiquidGlassVariant.regular,
+      showBottomHairline: false,
       padding: const .symmetric(vertical: 8.0),
       child: Row(
         children: [
           Expanded(
             child: SizedBox(
-              // 10+14*textScaler
+              // 14+14*textScaler
               height: areaHeight,
               child: Obx(() {
                 final areaIndex = controller.areaIndex.value;
@@ -113,7 +126,7 @@ class _LivePageState extends State<LivePage>
                   scrollDirection: .horizontal,
                   padding: const .only(right: 8),
                   physics: const AlwaysScrollableScrollPhysics(),
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
                     final isFirst = index == 0;
                     late final item = list[index - 1];
@@ -121,14 +134,15 @@ class _LivePageState extends State<LivePage>
                     return SearchText(
                       height: 1,
                       fontSize: 14,
-                      padding: const .symmetric(horizontal: 8, vertical: 5),
+                      borderRadius: const .all(.circular(999)),
+                      padding: const .symmetric(horizontal: 11, vertical: 6),
                       text: isFirst ? '推荐' : item.title!,
                       bgColor: isCurr
-                          ? colorScheme.secondaryContainer
-                          : Colors.transparent,
+                          ? glass.pillActiveColor
+                          : glass.subtle.fillColor,
                       textColor: isCurr
-                          ? colorScheme.onSecondaryContainer
-                          : null,
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
                       onTap: (_) => controller.onSelectArea(
                         index,
                         isFirst ? null : item,
@@ -140,26 +154,34 @@ class _LivePageState extends State<LivePage>
               }),
             ),
           ),
-          iconButton(
-            size: 26,
-            iconSize: 18,
-            context: context,
+          LiquidGlassIconButton(
+            size: 28,
+            variant: LiquidGlassVariant.subtle,
+            enableBlur: false,
             tooltip: '切换${controller.showFirstFrame ? '封面' : '首帧'}',
-            icon: controller.showFirstFrame
-                ? const Icon(MdiIcons.alphaFBox)
-                : const Icon(MdiIcons.image),
+            icon: Icon(
+              controller.showFirstFrame
+                  ? MdiIcons.alphaFBox
+                  : MdiIcons.image,
+              size: 16,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onPressed: () {
               controller.showFirstFrame = !controller.showFirstFrame;
               setState(() {});
             },
           ),
-          const SizedBox(width: 8),
-          iconButton(
-            size: 26,
-            iconSize: 16,
-            context: context,
+          const SizedBox(width: 6),
+          LiquidGlassIconButton(
+            size: 28,
+            variant: LiquidGlassVariant.subtle,
+            enableBlur: false,
             tooltip: '游戏赛事',
-            icon: const Icon(Icons.gamepad),
+            icon: Icon(
+              Icons.gamepad,
+              size: 15,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onPressed: () => Get.toNamed(
               '/webview',
               parameters: {
@@ -169,13 +191,17 @@ class _LivePageState extends State<LivePage>
               },
             ),
           ),
-          const SizedBox(width: 8),
-          iconButton(
-            size: 26,
-            iconSize: 16,
-            context: context,
+          const SizedBox(width: 6),
+          LiquidGlassIconButton(
+            size: 28,
+            variant: LiquidGlassVariant.subtle,
+            enableBlur: false,
             tooltip: '全部标签',
-            icon: const Icon(Icons.widgets),
+            icon: Icon(
+              Icons.widgets,
+              size: 15,
+              color: colorScheme.onSurfaceVariant,
+            ),
             onPressed: () => Get.to(const LiveAreaPage()),
           ),
         ],
@@ -207,38 +233,51 @@ class _LivePageState extends State<LivePage>
         slivers: [
           if (controller.newTags case final newTags? when newTags.isNotEmpty)
             SliverPinnedHeader(
-              backgroundColor: colorScheme.surface,
-              child: SizedBox(
-                // 8+10+13*textScaler
-                height: 18.0 + textScaler.scale(13),
-                child: Obx(() {
-                  final tagIndex = controller.tagIndex.value;
-                  return ListView.separated(
-                    scrollDirection: .horizontal,
-                    padding: const .only(bottom: 8),
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemBuilder: (context, index) {
-                      final item = newTags[index];
-                      final isCurr = index == tagIndex;
-                      return SearchText(
-                        height: 1,
-                        fontSize: 13,
-                        padding: const .symmetric(horizontal: 8, vertical: 5),
-                        text: item.name!,
-                        bgColor: isCurr
-                            ? colorScheme.secondaryContainer
-                            : Colors.transparent,
-                        textColor: isCurr
-                            ? colorScheme.onSecondaryContainer
-                            : null,
-                        onTap: (value) =>
-                            controller.onSelectTag(index, item.sortType),
-                      );
-                    },
-                    itemCount: newTags.length,
+              backgroundColor: Colors.transparent,
+              child: Builder(
+                builder: (context) {
+                  final glass = LiquidGlassTheme.of(context);
+                  return LiquidGlassHeader(
+                    variant: LiquidGlassVariant.regular,
+                    showBottomHairline: false,
+                    child: SizedBox(
+                      // 8+12+13*textScaler
+                      height: 20.0 + textScaler.scale(13),
+                      child: Obx(() {
+                        final tagIndex = controller.tagIndex.value;
+                        return ListView.separated(
+                          scrollDirection: .horizontal,
+                          padding: const .only(bottom: 8),
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          itemBuilder: (context, index) {
+                            final item = newTags[index];
+                            final isCurr = index == tagIndex;
+                            return SearchText(
+                              height: 1,
+                              fontSize: 13,
+                              borderRadius: const .all(.circular(999)),
+                              padding: const .symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              text: item.name!,
+                              bgColor: isCurr
+                                  ? glass.pillActiveColor
+                                  : glass.subtle.fillColor,
+                              textColor: isCurr
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                              onTap: (value) =>
+                                  controller.onSelectTag(index, item.sortType),
+                            );
+                          },
+                          itemCount: newTags.length,
+                        );
+                      }),
+                    ),
                   );
-                }),
+                },
               ),
             ),
           response != null && response.isNotEmpty

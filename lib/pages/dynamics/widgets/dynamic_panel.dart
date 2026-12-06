@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/avatars.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
@@ -60,83 +61,83 @@ class DynamicPanel extends StatelessWidget {
 
     void showMore() => _imageSaveDialog(context, authorWidget.morePanel);
 
-    final child = Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap:
-            isDetail &&
-                !const {
-                  'DYNAMIC_TYPE_AV',
-                  'DYNAMIC_TYPE_UGC_SEASON',
-                  'DYNAMIC_TYPE_PGC_UNION',
-                  'DYNAMIC_TYPE_PGC',
-                  'DYNAMIC_TYPE_LIVE',
-                  'DYNAMIC_TYPE_LIVE_RCMD',
-                  'DYNAMIC_TYPE_MEDIALIST',
-                  'DYNAMIC_TYPE_COURSES_SEASON',
-                }.contains(item.type)
-            ? null
-            : () => PageUtils.pushDynDetail(item),
-        onLongPress: showMore,
-        onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-              child: authorWidget,
+    final glass = LiquidGlassTheme.of(context);
+    final VoidCallback? onCardTap =
+        isDetail &&
+            !const {
+              'DYNAMIC_TYPE_AV',
+              'DYNAMIC_TYPE_UGC_SEASON',
+              'DYNAMIC_TYPE_PGC_UNION',
+              'DYNAMIC_TYPE_PGC',
+              'DYNAMIC_TYPE_LIVE',
+              'DYNAMIC_TYPE_LIVE_RCMD',
+              'DYNAMIC_TYPE_MEDIALIST',
+              'DYNAMIC_TYPE_COURSES_SEASON',
+            }.contains(item.type)
+        ? null
+        : () => PageUtils.pushDynDetail(item);
+
+    final contentColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+          child: authorWidget,
+        ),
+        if (item.modules.moduleDispute case final moduleDispute?)
+          _buildDispute(theme, moduleDispute),
+        ...dynContent(
+          context,
+          theme: theme,
+          isSave: isSave,
+          isDetail: isDetail,
+          item: item,
+          floor: 1,
+        ),
+        const SizedBox(height: 2),
+        if (!isDetail) ...[
+          if (item.modules.moduleInteraction case ModuleInteraction(
+            :final items,
+          ))
+            if (items != null && items.isNotEmpty)
+              dynInteraction(
+                theme: theme,
+                items: items,
+              ),
+          ActionPanel(item: item),
+          if (item.modules.moduleFold case final moduleFold?) ...[
+            Divider(
+              height: 0.6,
+              thickness: 0.6,
+              color: glass.hairlineColor,
             ),
-            if (item.modules.moduleDispute case final moduleDispute?)
-              _buildDispute(theme, moduleDispute),
-            ...dynContent(
-              context,
-              theme: theme,
-              isSave: isSave,
-              isDetail: isDetail,
-              item: item,
-              floor: 1,
-            ),
-            const SizedBox(height: 2),
-            if (!isDetail) ...[
-              if (item.modules.moduleInteraction case ModuleInteraction(
-                :final items,
-              ))
-                if (items != null && items.isNotEmpty)
-                  dynInteraction(
-                    theme: theme,
-                    items: items,
-                  ),
-              ActionPanel(item: item),
-              if (item.modules.moduleFold case final moduleFold?) ...[
-                Divider(
-                  height: 1,
-                  color: theme.dividerColor.withValues(alpha: 0.1),
-                ),
-                _buildFoldItem(theme, moduleFold),
-              ],
-            ] else if (!isSave)
-              const SizedBox(height: 12),
+            _buildFoldItem(theme, moduleFold),
           ],
-        ),
-      ),
+        ] else if (!isSave)
+          const SizedBox(height: 12),
+      ],
     );
+
     if (isSave || (isDetail && !isDetailPortraitW)) {
-      return child;
-    }
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            width: 8,
-            color: theme.dividerColor.withValues(alpha: 0.05),
-          ),
+      return Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onCardTap,
+          onLongPress: showMore,
+          onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
+          child: contentColumn,
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: child,
-      ),
+      );
+    }
+
+    return LiquidGlassCard(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      onTap: onCardTap,
+      onLongPress: showMore,
+      onSecondaryTap: PlatformUtils.isMobile ? null : showMore,
+      child: contentColumn,
     );
   }
 
@@ -260,9 +261,9 @@ class DynamicPanel extends StatelessWidget {
       padding: const .symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: theme.colorScheme.secondaryContainer.withValues(
-          alpha: theme.isLight ? 0.5 : 0.7,
+          alpha: theme.isLight ? 0.55 : 0.72,
         ),
-        borderRadius: const BorderRadius.all(Radius.circular(6)),
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
       ),
       child: Text.rich(
         style: TextStyle(

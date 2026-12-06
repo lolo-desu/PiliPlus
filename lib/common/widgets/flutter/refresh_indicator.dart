@@ -6,12 +6,14 @@
 
 import 'dart:async' show Completer;
 
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/refresh_layout.dart';
 import 'package:PiliPlus/common/widgets/scroll_behavior.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
     show BouncingScrollPhysicsExt;
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:extended_nested_scroll_view/refresh.dart';
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:material_ui/material_ui.dart' hide RefreshIndicator;
@@ -526,13 +528,38 @@ class RefreshIndicatorState extends State<RefreshIndicator>
           ? null
           : AnimatedBuilder(
               animation: _positionController,
-              builder: (context, child) => RefreshProgressIndicator(
-                value: showIndeterminateIndicator ? null : _value.value,
-                valueColor: _valueColor,
-                backgroundColor: widget.backgroundColor,
-                strokeWidth: widget.strokeWidth,
-                elevation: widget.elevation,
-              ),
+              builder: (context, child) {
+                final progress = clampDouble(_value.value * 2.0, 0.0, 1.0);
+                return FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox(
+                    width: kIndicatorSize,
+                    height: kIndicatorSize,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: LiquidGlassSurface(
+                        variant: LiquidGlassVariant.prominent,
+                        isCapsule: true,
+                        tintColor: widget.backgroundColor,
+                        showShadow: widget.elevation > 0,
+                        child: Center(
+                          child: showIndeterminateIndicator
+                              ? CupertinoActivityIndicator(
+                                  radius: 10.5,
+                                  color: _effectiveValueColor,
+                                )
+                              : CupertinoActivityIndicator.partiallyRevealed(
+                                  radius: 10.5,
+                                  progress: progress,
+                                  color:
+                                      _valueColor.value ?? _effectiveValueColor,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
     );
 

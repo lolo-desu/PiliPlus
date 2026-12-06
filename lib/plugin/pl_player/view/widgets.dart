@@ -108,21 +108,36 @@ Widget buildSeekPreviewWidget(
                   )
                 : null;
 
-            final child = ClipRRect(
-              borderRadius: Style.mdRadius,
-              child: VideoShotImage(
-                url: url,
-                x: x,
-                y: y,
-                imgXSize: imgXSize,
-                imgYSize: imgYSize,
-                height: height,
-                imageCache: plPlayerController.previewCache,
-                onSetSize: (xSize, ySize) => data
-                  ..imgXSize = imgXSize = xSize
-                  ..imgYSize = imgYSize = ySize,
-                isMounted: isMounted,
-                position: position,
+            final child = DecoratedBox(
+              decoration: const ShapeDecoration(
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                ),
+                shadows: [
+                  BoxShadow(
+                    color: Color(0x52000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 6),
+                    spreadRadius: -2,
+                  ),
+                ],
+              ),
+              child: ClipRSuperellipse(
+                borderRadius: const BorderRadius.all(Radius.circular(12)),
+                child: VideoShotImage(
+                  url: url,
+                  x: x,
+                  y: y,
+                  imgXSize: imgXSize,
+                  imgYSize: imgYSize,
+                  height: height,
+                  imageCache: plPlayerController.previewCache,
+                  onSetSize: (xSize, ySize) => data
+                    ..imgXSize = imgXSize = xSize
+                    ..imgYSize = imgYSize = ySize,
+                  isMounted: isMounted,
+                  position: position,
+                ),
               ),
             );
 
@@ -249,7 +264,7 @@ class _VideoShotImageState extends State<VideoShotImage> {
   void _setRect(double width, double height) {
     _size = Size(width, height);
     _dstRect = Rect.fromLTRB(0, 0, width, height);
-    _rrect = RRect.fromRectAndRadius(_dstRect, const Radius.circular(10));
+    _rrect = RRect.fromRectAndRadius(_dstRect, const Radius.circular(12));
   }
 
   void _setSrcRect(double imgXSize, double imgYSize) {
@@ -298,7 +313,7 @@ class _VideoShotImageState extends State<VideoShotImage> {
 
   late final _imgPaint = Paint()..filterQuality = FilterQuality.medium;
   late final _borderPaint = Paint()
-    ..color = Colors.white
+    ..color = Colors.white.withValues(alpha: 0.45)
     ..style = PaintingStyle.stroke
     ..strokeWidth = kPreviewStroke;
 
@@ -356,8 +371,8 @@ class _RenderDanmakuTip extends RenderProxyBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
-    final paint = Paint()
-      ..color = const Color(0xB3000000)
+    final fillPaint = Paint()
+      ..color = const Color(0xCC14151C)
       ..style = .fill;
 
     final radius = size.height / 2;
@@ -388,17 +403,31 @@ class _RenderDanmakuTip extends RenderProxyBox {
       )
       ..close();
 
+    final rect = Rect.fromLTWH(
+      0,
+      -_triangleHeight,
+      size.width,
+      size.height + _triangleHeight,
+    );
+    final rimPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        stops: const [0.0, 0.45, 1.0],
+        colors: [
+          Colors.white.withValues(alpha: 0.48),
+          Colors.white.withValues(alpha: 0.16),
+          Colors.white.withValues(alpha: 0.28),
+        ],
+      ).createShader(rect);
+
     context.canvas
       ..save()
       ..translate(offset.dx, offset.dy)
-      ..drawPath(path, paint)
-      ..drawPath(
-        path,
-        paint
-          ..color = const Color(0x7EFFFFFF)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.25,
-      )
+      ..drawPath(path, fillPaint)
+      ..drawPath(path, rimPaint)
       ..restore();
 
     super.paint(context, offset);

@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,47 +12,141 @@ Future<bool> showConfirmDialog({
 }) async {
   return await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: title,
-          content: content,
-          actions: [
-            TextButton(
-              onPressed: Get.back,
-              child: Text(
-                '取消',
-                style: TextStyle(color: ColorScheme.of(context).outline),
+        builder: (context) {
+          final theme = Theme.of(context);
+          final colorScheme = theme.colorScheme;
+          final glass = LiquidGlassTheme.of(context);
+
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: 24,
+            ),
+            child: LiquidGlassModalContainer(
+              variant: LiquidGlassVariant.regular,
+              borderRadius: const BorderRadius.all(Radius.circular(26)),
+              constraints: const BoxConstraints(minWidth: 280, maxWidth: 400),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DefaultTextStyle(
+                        style:
+                            theme.dialogTheme.titleTextStyle ??
+                            TextStyle(
+                              fontSize: 17.5,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                              color: colorScheme.onSurface,
+                            ),
+                        child: title,
+                      ),
+                      if (content != null) ...[
+                        const SizedBox(height: 12),
+                        Flexible(
+                          child: DefaultTextStyle(
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              color: colorScheme.onSurfaceVariant,
+                              height: 1.45,
+                            ),
+                            child: content,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        spacing: 10,
+                        children: [
+                          TextButton(
+                            onPressed: Get.back,
+                            style: TextButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              backgroundColor: glass.isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.05),
+                              foregroundColor: colorScheme.onSurfaceVariant,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 10,
+                              ),
+                            ),
+                            child: const Text(
+                              '取消',
+                              style: TextStyle(fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Get.back(result: true);
+                              onConfirm?.call();
+                            },
+                            style: TextButton.styleFrom(
+                              shape: const StadiumBorder(),
+                              backgroundColor: colorScheme.primary.withValues(
+                                alpha: glass.isDark ? 0.24 : 0.14,
+                              ),
+                              foregroundColor: colorScheme.primary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 10,
+                              ),
+                            ),
+                            child: const Text(
+                              '确认',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-            TextButton(
-              onPressed: () {
-                Get.back(result: true);
-                onConfirm?.call();
-              },
-              child: const Text('确认'),
-            ),
-          ],
-        ),
+          );
+        },
       ) ??
       false;
 }
 
 Widget _statusItem({
+  required BuildContext context,
   required bool enabled,
   required String text,
   required VoidCallback onTap,
 }) {
-  return ListTile(
-    dense: true,
-    enabled: enabled,
-    title: Padding(
-      padding: const EdgeInsets.only(left: 10),
-      child: Text(
-        '标记为 $text',
-        style: const TextStyle(fontSize: 14),
-      ),
+  final colorScheme = ColorScheme.of(context);
+  return DialogOption(
+    onPressed: enabled ? onTap : null,
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            '标记为 $text',
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: enabled ? FontWeight.w500 : FontWeight.w600,
+              color: enabled ? colorScheme.onSurface : colorScheme.primary,
+            ),
+          ),
+        ),
+        if (!enabled)
+          Icon(
+            Icons.check_rounded,
+            size: 20,
+            color: colorScheme.primary,
+          ),
+      ],
     ),
-    trailing: !enabled ? const Icon(size: 22, Icons.check) : null,
-    onTap: onTap,
   );
 }
 
@@ -62,39 +158,69 @@ void showPgcFollowDialog({
 }) {
   showDialog(
     context: context,
-    builder: (context) => SimpleDialog(
-      clipBehavior: Clip.hardEdge,
-      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-      children: [
-        ...const [
-          (followStatus: 3, title: '看过'),
-          (followStatus: 2, title: '在看'),
-          (followStatus: 1, title: '想看'),
-        ].map(
-          (item) => _statusItem(
-            enabled: followStatus != item.followStatus,
-            text: item.title,
-            onTap: () {
-              Get.back();
-              onUpdateStatus(item.followStatus);
-            },
-          ),
-        ),
-        ListTile(
-          dense: true,
-          title: Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              '取消$type',
-              style: const TextStyle(fontSize: 14),
+    builder: (context) {
+      final colorScheme = ColorScheme.of(context);
+      final glass = LiquidGlassTheme.of(context);
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 36, vertical: 24),
+        child: LiquidGlassModalContainer(
+          variant: LiquidGlassVariant.regular,
+          borderRadius: const BorderRadius.all(Radius.circular(24)),
+          constraints: const BoxConstraints(minWidth: 260, maxWidth: 340),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...const [
+                  (followStatus: 3, title: '看过'),
+                  (followStatus: 2, title: '在看'),
+                  (followStatus: 1, title: '想看'),
+                ].map(
+                  (item) => _statusItem(
+                    context: context,
+                    enabled: followStatus != item.followStatus,
+                    text: item.title,
+                    onTap: () {
+                      Get.back();
+                      onUpdateStatus(item.followStatus);
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  child: Divider(
+                    height: 0.6,
+                    thickness: 0.6,
+                    color: glass.hairlineColor,
+                  ),
+                ),
+                DialogOption(
+                  onPressed: () {
+                    Get.back();
+                    onUpdateStatus(-1);
+                  },
+                  child: Text(
+                    '取消$type',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          onTap: () {
-            Get.back();
-            onUpdateStatus(-1);
-          },
         ),
-      ],
-    ),
+      );
+    },
   );
 }
