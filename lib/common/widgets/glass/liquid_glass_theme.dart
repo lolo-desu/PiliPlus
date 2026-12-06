@@ -159,11 +159,10 @@ class LiquidGlassTheme extends ThemeExtension<LiquidGlassTheme> {
     final primary = colorScheme.primary;
 
     if (!isDark) {
-      // iOS 27 Light Mode: Airy cool-tinted atmospheric canvas so frosted glass
-      // cards & native UIGlassEffect floating controls visibly glow & float.
-      final tintedWhite = Color.lerp(Colors.white, primary, 0.035)!;
-      final canvas = Color.lerp(const Color(0xFFE8EEF5), primary, 0.035)!;
-      final cardSurface = tintedWhite.withValues(alpha: 0.72);
+      // Official Apple iOS 26/27 Light palette (systemGroupedBackground / secondarySystemGroupedBackground)
+      final tintedWhite = Color.lerp(Colors.white, primary, 0.025)!;
+      const canvas = Color(0xFFF2F2F7);
+      const cardSurface = Colors.white;
       final pillActive = Color.lerp(Colors.white, primary, 0.14)!;
 
       return LiquidGlassTheme(
@@ -171,10 +170,10 @@ class LiquidGlassTheme extends ThemeExtension<LiquidGlassTheme> {
         isPureBlack: false,
         canvasColor: canvas,
         cardColor: cardSurface,
-        cardBorderColor: Colors.white.withValues(alpha: 0.88),
-        hairlineColor: const Color(0x12000000),
-        pillActiveColor: pillActive.withValues(alpha: 0.86),
-        pillActiveBorderColor: Colors.white.withValues(alpha: 0.96),
+        cardBorderColor: const Color(0x0D000000),
+        hairlineColor: const Color(0x14000000),
+        pillActiveColor: pillActive.withValues(alpha: 0.88),
+        pillActiveBorderColor: Colors.white.withValues(alpha: 0.94),
         pressHighlightColor: primary.withValues(alpha: 0.08),
         mediaDimmingEdgeColor: const Color(0x8A000000),
         accentTint: primary,
@@ -238,28 +237,24 @@ class LiquidGlassTheme extends ThemeExtension<LiquidGlassTheme> {
       );
     }
 
-    // iOS 27 Dark / Pure Black OLED Mode:
-    // Deep obsidian base with luminous frosted graphite glass & crisp specular edge
+    // Official Apple iOS 26/27 Dark palette (pure #000000 canvas + #1C1C1E
+    // secondarySystemGroupedBackground so genuine UIGlassEffect surfaces glow)
     final baseDark = isPureBlack
         ? const Color(0xFF0A0A0C)
-        : Color.lerp(const Color(0xFF181B24), primary, 0.05)!;
-    final canvas = isPureBlack
-        ? Colors.black
-        : Color.lerp(const Color(0xFF0A0D14), primary, 0.035)!;
+        : const Color(0xFF1C1C1E);
+    const canvas = Colors.black;
     final cardSurface = isPureBlack
-        ? const Color(0xCC13151C)
-        : Color.lerp(const Color(0xFF1C202B), primary, 0.04)!.withValues(
-            alpha: 0.72,
-          );
-    final pillActive = Color.lerp(const Color(0xFF2C2E38), primary, 0.22)!;
+        ? const Color(0xFF121214)
+        : const Color(0xFF1C1C1E);
+    final pillActive = Color.lerp(const Color(0xFF2C2C2E), primary, 0.20)!;
 
     return LiquidGlassTheme(
       isDark: true,
       isPureBlack: isPureBlack,
       canvasColor: canvas,
       cardColor: cardSurface,
-      cardBorderColor: Colors.white.withValues(alpha: isPureBlack ? 0.14 : 0.16),
-      hairlineColor: Colors.white.withValues(alpha: 0.09),
+      cardBorderColor: Colors.white.withValues(alpha: 0.06),
+      hairlineColor: Colors.white.withValues(alpha: 0.10),
       pillActiveColor: pillActive.withValues(alpha: 0.88),
       pillActiveBorderColor: Colors.white.withValues(alpha: 0.24),
       pressHighlightColor: Colors.white.withValues(alpha: 0.09),

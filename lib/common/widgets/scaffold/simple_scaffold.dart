@@ -39,14 +39,18 @@ class SimpleScaffold extends StatelessWidget {
       );
     }
 
-    return Material(
-      color: backgroundColor,
+    final scaffoldContent = Material(
+      color: backgroundColor ?? Colors.transparent,
       child: ScaffoldLayout(
         fab: fab,
         appBar: glassAppBar,
         body: body,
       ),
     );
+    if (backgroundColor != null) {
+      return scaffoldContent;
+    }
+    return LiquidGlassAmbientBackground(child: scaffoldContent);
   }
 }
 

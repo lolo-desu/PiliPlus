@@ -71,19 +71,13 @@ class _SearchResultPageState extends State<SearchResultPage>
     final glass = LiquidGlassTheme.of(context);
     return SimpleScaffold(
       appBar: AppBar(
-        shape: Border(
-          bottom: BorderSide(
-            color: glass.hairlineColor,
-            width: 0.6,
-          ),
-        ),
         title: Padding(
           padding: const .only(right: 14),
           child: LiquidGlassPill(
             variant: LiquidGlassVariant.prominent,
             height: 40,
             padding: const .symmetric(horizontal: 14),
-            enableBlur: false,
+            enableBlur: NativeIOSGlass.isIOS,
             showShadow: false,
             onTap: () {
               if (_isFromSearch) {
@@ -125,67 +119,81 @@ class _SearchResultPageState extends State<SearchResultPage>
           children: [
             LiquidGlassHeader(
               variant: LiquidGlassVariant.regular,
-              showBottomHairline: true,
-              padding: const .symmetric(vertical: 4),
-              child: SizedBox(
-                height: 38,
-                width: double.infinity,
-                child: TabBar(
-                  overlayColor: const WidgetStatePropertyAll(
-                    Colors.transparent,
-                  ),
-                  splashFactory: NoSplash.splashFactory,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  controller: _tabController,
-                  tabs: SearchType.actives
-                      .map(
-                        (item) => Obx(
-                          () {
-                            int count =
-                                _searchResultController.count[item.index];
-                            return Tab(
-                              text:
-                                  '${item.label}${count != -1 ? ' ${count > 99 ? '99+' : count}' : ''}',
-                            );
-                          },
-                        ),
-                      )
-                      .toList(),
-                  isScrollable: true,
-                  indicator: LiquidGlassTabIndicator(
-                    fillColor: glass.pillActiveColor,
-                    borderColor: glass.pillActiveBorderColor,
-                    shadowColor: glass.isDark
-                        ? const Color(0x36000000)
-                        : const Color(0x16000000),
-                    insets: const EdgeInsets.symmetric(
-                      horizontal: 3,
-                      vertical: 4,
-                    ),
-                  ),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  labelColor: theme.colorScheme.primary,
-                  labelStyle:
-                      TabBarTheme.of(
-                        context,
-                      ).labelStyle?.copyWith(fontSize: 13) ??
-                      const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                  dividerColor: Colors.transparent,
-                  dividerHeight: 0,
-                  unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
-                  tabAlignment: TabAlignment.start,
-                  onTap: (index) {
-                    if (!_tabController.indexIsChanging) {
-                      if (_searchResultController.toTopIndex.value == index) {
-                        _searchResultController.toTopIndex.refresh();
-                      } else {
-                        _searchResultController.toTopIndex.value = index;
-                      }
+              showBottomHairline: false,
+              padding: const .symmetric(horizontal: 12, vertical: 6),
+              child: NativeIOSGlassTabStrip(
+                labels: SearchType.actives.map((e) => e.label).toList(),
+                controller: _tabController,
+                height: 42,
+                onTap: (index) {
+                  if (!_tabController.indexIsChanging) {
+                    if (_searchResultController.toTopIndex.value == index) {
+                      _searchResultController.toTopIndex.refresh();
+                    } else {
+                      _searchResultController.toTopIndex.value = index;
                     }
-                  },
+                  }
+                },
+                fallback: SizedBox(
+                  height: 38,
+                  width: double.infinity,
+                  child: TabBar(
+                    overlayColor: const WidgetStatePropertyAll(
+                      Colors.transparent,
+                    ),
+                    splashFactory: NoSplash.splashFactory,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    controller: _tabController,
+                    tabs: SearchType.actives
+                        .map(
+                          (item) => Obx(
+                            () {
+                              int count =
+                                  _searchResultController.count[item.index];
+                              return Tab(
+                                text:
+                                    '${item.label}${count != -1 ? ' ${count > 99 ? '99+' : count}' : ''}',
+                              );
+                            },
+                          ),
+                        )
+                        .toList(),
+                    isScrollable: true,
+                    indicator: LiquidGlassTabIndicator(
+                      fillColor: glass.pillActiveColor,
+                      borderColor: glass.pillActiveBorderColor,
+                      shadowColor: glass.isDark
+                          ? const Color(0x36000000)
+                          : const Color(0x16000000),
+                      insets: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 4,
+                      ),
+                    ),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    labelColor: theme.colorScheme.primary,
+                    labelStyle:
+                        TabBarTheme.of(
+                          context,
+                        ).labelStyle?.copyWith(fontSize: 13) ??
+                        const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                    dividerColor: Colors.transparent,
+                    dividerHeight: 0,
+                    unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+                    tabAlignment: TabAlignment.start,
+                    onTap: (index) {
+                      if (!_tabController.indexIsChanging) {
+                        if (_searchResultController.toTopIndex.value == index) {
+                          _searchResultController.toTopIndex.refresh();
+                        } else {
+                          _searchResultController.toTopIndex.value = index;
+                        }
+                      }
+                    },
+                  ),
                 ),
               ),
             ),

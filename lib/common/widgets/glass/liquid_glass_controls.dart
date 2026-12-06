@@ -81,7 +81,7 @@ class LiquidGlassSection extends StatelessWidget {
     required this.children,
     this.header,
     this.margin = const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-    this.borderRadius = const BorderRadius.all(Radius.circular(18)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(24)),
     this.showDividers = true,
   });
 

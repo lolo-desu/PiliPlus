@@ -186,6 +186,7 @@ class _MainAppState extends PopScopeState<MainApp>
             items: items,
             selectedIndex: _mainController.selectedIndex.value,
             onSelected: _mainController.setIndex,
+            onSearch: () => Get.toNamed('/search'),
           );
         });
       } else if (_mainController.floatingNavBar) {
@@ -412,11 +413,14 @@ class _MainAppState extends PopScopeState<MainApp>
       padding = .only(top: _padding.top, right: _padding.right);
     }
 
-    child = Material(
-      child: MainLayout(
-        sideBar: sideBar,
-        bottomNav: bottomNav,
-        body: Padding(padding: padding, child: child),
+    child = LiquidGlassAmbientBackground(
+      child: Material(
+        type: MaterialType.transparency,
+        child: MainLayout(
+          sideBar: sideBar,
+          bottomNav: bottomNav,
+          body: Padding(padding: padding, child: child),
+        ),
       ),
     );
 

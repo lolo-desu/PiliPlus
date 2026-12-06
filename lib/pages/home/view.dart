@@ -76,6 +76,57 @@ class _HomePageState extends CommonPageState<HomePage>
     } else {
       tabBar = const SizedBox(height: 6);
     }
+    if (NativeIOSGlass.isIOS && showTopBar) {
+      // MiniBili / iOS 26 style: single clean floating row — native UIGlassEffect
+      // category capsule on the left + floating circular glass actions on the right
+      // (search orb sits natively next to the floating bottom tab bar).
+      final tabLabels = _homeController.tabs.map((e) => e.label).toList();
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+            child: Row(
+              children: [
+                if (_homeController.tabs.length > 1)
+                  Expanded(
+                    child: NativeIOSGlassTabStrip(
+                      labels: tabLabels,
+                      controller: _homeController.tabController,
+                      height: 42,
+                      onTap: (_) {
+                        feedBack();
+                        if (!_homeController.tabController.indexIsChanging) {
+                          _homeController.animateToTop();
+                        }
+                      },
+                      fallback: const SizedBox.shrink(),
+                    ),
+                  )
+                else
+                  searchBar(),
+                const SizedBox(width: 10),
+                msgBadge(_mainController),
+                if (_mainController.accountService.isLogin.value)
+                  const SizedBox(width: 8),
+                userAvatar(
+                  colorScheme: _colorScheme,
+                  mainController: _mainController,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: onBuild(
+              tabBarView(
+                controller: _homeController.tabController,
+                children: _homeController.tabs.map((e) => e.page).toList(),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: [
         if (showTopBar) customAppBar(),

@@ -217,43 +217,57 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.transparent,
       appBar: PreferredSize(
-        preferredSize: const .fromHeight(50),
+        preferredSize: const .fromHeight(54),
         child: LiquidGlassHeader(
           variant: LiquidGlassVariant.regular,
-          showBottomHairline: upPanelPosition != .top,
+          showBottomHairline: false,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             children: [
               ?leading,
               Expanded(
-                child: SizedBox(
-                  height: 40,
-                  child: TabBar(
-                    dividerHeight: 0,
-                    isScrollable: true,
-                    tabAlignment: .start,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    dividerColor: Colors.transparent,
-                    labelColor: colorScheme.primary,
-                    controller: _dynamicsController.tabController,
-                    unselectedLabelColor: colorScheme.onSurfaceVariant,
-                    labelStyle:
-                        TabBarTheme.of(context).labelStyle
-                            ?.copyWith(fontSize: 13.5) ??
-                        const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                    tabs: DynamicsTabType.values
-                        .map((e) => Tab(text: e.label))
-                        .toList(),
-                    onTap: (index) {
-                      if (!_dynamicsController.tabController.indexIsChanging) {
-                        _dynamicsController.animateToTop();
-                      }
-                    },
+                child: NativeIOSGlassTabStrip(
+                  labels: DynamicsTabType.values.map((e) => e.label).toList(),
+                  controller: _dynamicsController.tabController,
+                  height: 42,
+                  onTap: (index) {
+                    if (!_dynamicsController.tabController.indexIsChanging) {
+                      _dynamicsController.animateToTop();
+                    }
+                  },
+                  fallback: SizedBox(
+                    height: 40,
+                    child: TabBar(
+                      dividerHeight: 0,
+                      isScrollable: true,
+                      tabAlignment: .start,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      dividerColor: Colors.transparent,
+                      labelColor: colorScheme.primary,
+                      controller: _dynamicsController.tabController,
+                      unselectedLabelColor: colorScheme.onSurfaceVariant,
+                      labelStyle:
+                          TabBarTheme.of(context).labelStyle
+                              ?.copyWith(fontSize: 13.5) ??
+                          const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                      tabs: DynamicsTabType.values
+                          .map((e) => Tab(text: e.label))
+                          .toList(),
+                      onTap: (index) {
+                        if (!_dynamicsController
+                            .tabController
+                            .indexIsChanging) {
+                          _dynamicsController.animateToTop();
+                        }
+                      },
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               actions,
             ],
           ),

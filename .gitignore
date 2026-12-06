@@ -48,6 +48,7 @@ analysis_benchmark.json
 .packages.generated
 
 # Flutter/Dart/Pub related
+release_ipa/
 **/doc/api/
 **/ios/Flutter/.last_build_id
 .dart_tool/

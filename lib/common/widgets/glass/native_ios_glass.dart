@@ -226,6 +226,7 @@ class NativeIOSTabBar extends StatefulWidget {
     required this.items,
     required this.selectedIndex,
     required this.onSelected,
+    this.onSearch,
     this.tintColor,
     this.height = 84.0,
   });
@@ -233,6 +234,7 @@ class NativeIOSTabBar extends StatefulWidget {
   final List<NativeIOSTabItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final VoidCallback? onSearch;
   final Color? tintColor;
   final double height;
 
@@ -259,6 +261,7 @@ class _NativeIOSTabBarState extends State<NativeIOSTabBar> {
       'tintColor': tint.toARGB32(),
       'selectedIndex': widget.selectedIndex,
       'bottomInset': bottomInset,
+      'showSearchOrb': widget.onSearch != null,
       'items': [for (final item in widget.items) item.toMap()],
     };
   }
@@ -316,6 +319,8 @@ class _NativeIOSTabBarState extends State<NativeIOSTabBar> {
             ..setMethodCallHandler((call) async {
               if (call.method == 'onSelect' && call.arguments is int) {
                 widget.onSelected(call.arguments as int);
+              } else if (call.method == 'onSearch') {
+                widget.onSearch?.call();
               }
             });
         },
@@ -369,6 +374,7 @@ class NativeIOSGlassButton extends StatefulWidget {
     this.enabled = true,
     this.menuItems,
     this.onPressed,
+    this.onLongPress,
     this.onMenuSelected,
   });
 
@@ -384,6 +390,7 @@ class NativeIOSGlassButton extends StatefulWidget {
   final bool enabled;
   final List<NativeIOSMenuItem>? menuItems;
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
   final ValueChanged<int>? onMenuSelected;
 
   @override
@@ -476,6 +483,8 @@ class _NativeIOSGlassButtonState extends State<NativeIOSGlassButton> {
                   ..setMethodCallHandler((call) async {
                     if (call.method == 'onTap') {
                       widget.onPressed?.call();
+                    } else if (call.method == 'onLongPress') {
+                      widget.onLongPress?.call();
                     } else if (call.method == 'onMenuSelected' &&
                         call.arguments is int) {
                       widget.onMenuSelected?.call(call.arguments as int);
@@ -567,6 +576,139 @@ class _NativeIOSSegmentedControlState extends State<NativeIOSSegmentedControl> {
             ..setMethodCallHandler((call) async {
               if (call.method == 'onChanged' && call.arguments is int) {
                 widget.onChanged(call.arguments as int);
+              }
+            });
+        },
+      ),
+    );
+  }
+}
+
+/// Real Apple iOS 26/27 horizontal scrollable category tab bar with a genuine
+/// sliding `UIGlassEffect` capsule pill.
+///
+/// Automatically syncs bidirectionally with Flutter's [TabController] (both
+/// tab taps and horizontal page swipes) and renders [fallback] on non-iOS.
+class NativeIOSGlassTabStrip extends StatefulWidget {
+  const NativeIOSGlassTabStrip({
+    super.key,
+    required this.labels,
+    required this.controller,
+    required this.fallback,
+    this.onTap,
+    this.height = 44.0,
+    this.tintColor,
+  });
+
+  final List<String> labels;
+  final TabController controller;
+  final Widget fallback;
+  final ValueChanged<int>? onTap;
+  final double height;
+  final Color? tintColor;
+
+  @override
+  State<NativeIOSGlassTabStrip> createState() => _NativeIOSGlassTabStripState();
+}
+
+class _NativeIOSGlassTabStripState extends State<NativeIOSGlassTabStrip> {
+  MethodChannel? _channel;
+  bool? _lastIsDark;
+  Color? _lastTint;
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.controller.index;
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(NativeIOSGlassTabStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      _currentIndex = widget.controller.index;
+      widget.controller.addListener(_onControllerChanged);
+    }
+    if (_channel != null &&
+        (oldWidget.labels != widget.labels ||
+            oldWidget.tintColor != widget.tintColor)) {
+      _syncNative(context);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = widget.tintColor ?? theme.colorScheme.primary;
+    if (_channel != null && (_lastIsDark != isDark || _lastTint != tint)) {
+      _syncNative(context);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    final idx = widget.controller.index;
+    if (idx != _currentIndex) {
+      _currentIndex = idx;
+      if (mounted) {
+        _syncNative(context);
+      }
+    }
+  }
+
+  Map<String, dynamic> _buildParams(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = widget.tintColor ?? theme.colorScheme.primary;
+    _lastIsDark = isDark;
+    _lastTint = tint;
+    return <String, dynamic>{
+      'isDark': isDark,
+      'tintColor': tint.toARGB32(),
+      'labels': widget.labels,
+      'selectedIndex': _currentIndex,
+    };
+  }
+
+  void _syncNative(BuildContext context) {
+    _channel
+        ?.invokeMethod<void>('update', _buildParams(context))
+        .catchError((_) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!NativeIOSGlass.isIOS) return widget.fallback;
+    return SizedBox(
+      width: double.infinity,
+      height: widget.height,
+      child: UiKitView(
+        viewType: 'piliplus/native_glass_tab_strip',
+        hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        creationParams: _buildParams(context),
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: (id) {
+          _channel = MethodChannel('piliplus/native_glass_tab_strip/$id')
+            ..setMethodCallHandler((call) async {
+              if (call.method == 'onSelect' && call.arguments is int) {
+                final idx = call.arguments as int;
+                if (idx >= 0 && idx < widget.controller.length) {
+                  final sameTab = widget.controller.index == idx;
+                  if (!sameTab) {
+                    widget.controller.animateTo(idx);
+                  }
+                  widget.onTap?.call(idx);
+                }
               }
             });
         },

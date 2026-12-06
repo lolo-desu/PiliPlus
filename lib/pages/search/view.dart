@@ -86,14 +86,7 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   PreferredSizeWidget get _buildAppBar {
-    final glass = LiquidGlassTheme.of(context);
     return AppBar(
-      shape: Border(
-        bottom: BorderSide(
-          color: glass.hairlineColor,
-          width: 0.6,
-        ),
-      ),
       actions: [
         Obx(
           () => _searchController.showUidBtn.value
@@ -101,8 +94,9 @@ class _SearchPageState extends State<SearchPage> {
                   padding: const .only(right: 6),
                   child: LiquidGlassIconButton(
                     size: 36,
-                    variant: LiquidGlassVariant.subtle,
-                    enableBlur: false,
+                    sfSymbol: 'person',
+                    symbolSize: 16,
+                    variant: LiquidGlassVariant.regular,
                     tooltip: 'UID搜索用户',
                     icon: const Icon(Icons.person_outline_rounded, size: 20),
                     onPressed: () => Get.toNamed(
@@ -114,8 +108,9 @@ class _SearchPageState extends State<SearchPage> {
         ),
         LiquidGlassIconButton(
           size: 36,
-          variant: LiquidGlassVariant.subtle,
-          enableBlur: false,
+          sfSymbol: 'xmark',
+          symbolSize: 15,
+          variant: LiquidGlassVariant.regular,
           tooltip: '清空',
           icon: const Icon(Icons.close_rounded, size: 19),
           onPressed: _searchController.onClear,

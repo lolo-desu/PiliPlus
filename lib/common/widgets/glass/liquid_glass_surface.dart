@@ -387,10 +387,16 @@ class LiquidGlassPill extends StatelessWidget {
 }
 
 /// Circular or pill Liquid Glass icon button for toolbars, appbars, and player HUDs.
+///
+/// When [sfSymbol] is provided on iOS, renders Apple's genuine
+/// `UIButton.Configuration.glass()` / `.clearGlass()` / `.prominentGlass()`.
 class LiquidGlassIconButton extends StatelessWidget {
   const LiquidGlassIconButton({
     super.key,
     required this.icon,
+    this.sfSymbol,
+    this.symbolSize = 17.0,
+    this.foregroundColor,
     this.onPressed,
     this.onLongPress,
     this.tooltip,
@@ -403,6 +409,9 @@ class LiquidGlassIconButton extends StatelessWidget {
   });
 
   final Widget icon;
+  final String? sfSymbol;
+  final double symbolSize;
+  final Color? foregroundColor;
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
   final String? tooltip;
@@ -415,19 +424,43 @@ class LiquidGlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget button = LiquidGlassSurface(
+    final effectiveBlur = NativeIOSGlass.isIOS ? true : enableBlur;
+    Widget fallbackButton = LiquidGlassSurface(
       variant: variant,
       isCapsule: true,
       width: size,
       height: size,
       tintColor: tintColor,
-      enableBlur: enableBlur,
+      enableBlur: effectiveBlur,
       backdropKey: backdropKey,
       showShadow: showShadow,
       onTap: onPressed,
       onLongPress: onLongPress,
       child: Center(child: icon),
     );
+
+    Widget button;
+    if (NativeIOSGlass.isIOS && sfSymbol != null) {
+      final nativeStyle = switch (variant) {
+        LiquidGlassVariant.clear => NativeIOSButtonStyle.clear,
+        LiquidGlassVariant.prominent => NativeIOSButtonStyle.prominent,
+        _ => NativeIOSButtonStyle.glass,
+      };
+      button = NativeIOSGlassButton(
+        symbol: sfSymbol!,
+        symbolSize: symbolSize,
+        size: size,
+        style: nativeStyle,
+        foregroundColor: foregroundColor,
+        tintColor: tintColor,
+        onPressed: onPressed,
+        onLongPress: onLongPress,
+        fallback: fallbackButton,
+      );
+    } else {
+      button = fallbackButton;
+    }
+
     if (tooltip != null && tooltip!.isNotEmpty) {
       button = Tooltip(message: tooltip!, child: button);
     }
@@ -435,16 +468,19 @@ class LiquidGlassIconButton extends StatelessWidget {
   }
 }
 
-/// Content-layer iOS 27 card (NO live BackdropFilter to preserve 120fps scrolling).
+/// iOS 26/27 content & grouped container card.
 ///
-/// Strictly adheres to Apple's Layer Split rule: glass belongs on controls;
-/// content cards stay clean, crisp, and legible with continuous superellipse
-/// corners and subtle hairline framing.
+/// - When [useNativeGlass] is `true` on iOS (e.g. Mine profile card, quick-action
+///   tiles, featured panels), renders Apple's real `UIVisualEffectView(effect:
+///   UIGlassEffect)` surface.
+/// - Otherwise renders Apple's clean native grouped surface (`#FFFFFF` /
+///   `#1C1C1E` continuous superellipse, zero hand-drawn wireframe borders) to
+///   preserve 120fps scrolling in dense media grids.
 class LiquidGlassCard extends StatelessWidget {
   const LiquidGlassCard({
     super.key,
     required this.child,
-    this.borderRadius = const BorderRadius.all(Radius.circular(14)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(16)),
     this.color,
     this.padding,
     this.margin,
@@ -452,6 +488,7 @@ class LiquidGlassCard extends StatelessWidget {
     this.onLongPress,
     this.onSecondaryTap,
     this.clipBehavior = Clip.antiAlias,
+    this.useNativeGlass = false,
   });
 
   final Widget child;
@@ -463,12 +500,32 @@ class LiquidGlassCard extends StatelessWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onSecondaryTap;
   final Clip clipBehavior;
+  final bool useNativeGlass;
 
   @override
   Widget build(BuildContext context) {
     final glass = LiquidGlassTheme.of(context);
     final isDark = glass.isDark;
     final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
+
+    if (useNativeGlass && NativeIOSGlass.isIOS && !reduce) {
+      return LiquidGlassSurface(
+        variant: LiquidGlassVariant.regular,
+        borderRadius: borderRadius,
+        padding: padding,
+        margin: margin,
+        tintColor: color,
+        enableBlur: true,
+        showShadow: false,
+        onTap: onTap,
+        onLongPress: onLongPress,
+        onSecondaryTap: onSecondaryTap,
+        child: Material(
+          type: MaterialType.transparency,
+          child: child,
+        ),
+      );
+    }
 
     Widget inner = child;
     if (padding != null) {
@@ -484,71 +541,24 @@ class LiquidGlassCard extends StatelessWidget {
       );
     }
 
-    final fillColor = color ??
-        (reduce
-            ? (isDark ? const Color(0xFF181A22) : Colors.white)
-            : glass.cardColor);
-
-    // Multi-layered frosted glass card: translucent luminous fill + diagonal
-    // light-refraction sheen + directional specular rim + soft floating shadow
-    // (zero live BackdropFilter/PlatformView per card -> locked 120fps scrolling).
-    Widget card = DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: RoundedSuperellipseBorder(borderRadius: borderRadius),
-        shadows: [
-          BoxShadow(
-            color: isDark
-                ? const Color(0x38000000)
-                : const Color(0x120A1628),
-            blurRadius: 16,
-            offset: const Offset(0, 5),
-            spreadRadius: -3,
-          ),
-        ],
-      ),
-      child: ClipRSuperellipse(
+    Widget card = Material(
+      color: color ??
+          (reduce
+              ? glass.cardColor
+              : (isDark
+                    ? const Color(0xFF1C202B).withValues(alpha: 0.66)
+                    : Colors.white.withValues(alpha: 0.68))),
+      shape: RoundedSuperellipseBorder(
         borderRadius: borderRadius,
-        child: CustomPaint(
-          foregroundPainter: _LiquidSpecularRimPainter(
-            borderRadius: borderRadius,
-            highlightColor: isDark
-                ? Colors.white.withValues(alpha: 0.24)
-                : Colors.white.withValues(alpha: 0.95),
-            midColor: isDark
-                ? Colors.white.withValues(alpha: 0.07)
-                : const Color(0x120A1628),
-            shadowColor: isDark
-                ? Colors.white.withValues(alpha: 0.14)
-                : Colors.white.withValues(alpha: 0.60),
-            strokeWidth: 0.9,
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: fillColor,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                stops: const [0.0, 0.45, 1.0],
-                colors: isDark
-                    ? [
-                        Colors.white.withValues(alpha: 0.09),
-                        Colors.transparent,
-                        glass.accentTint.withValues(alpha: 0.04),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.62),
-                        Colors.white.withValues(alpha: 0.18),
-                        glass.accentTint.withValues(alpha: 0.045),
-                      ],
-              ),
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: inner,
-            ),
-          ),
+        side: BorderSide(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.10)
+              : Colors.white.withValues(alpha: 0.72),
+          width: 0.6,
         ),
       ),
+      clipBehavior: clipBehavior,
+      child: inner,
     );
 
     if (margin != null) {
@@ -558,7 +568,57 @@ class LiquidGlassCard extends StatelessWidget {
   }
 }
 
-/// Frosted Liquid Glass top chrome container for AppBars & sticky headers.
+/// Atmospheric ambient canvas gradient inspired by iOS 26 / MiniBili.
+///
+/// Gives real Apple `UIGlassEffect` controls and translucent frosted cards a
+/// calm, luminous depth backdrop to refract against (respects Pure Black OLED).
+class LiquidGlassAmbientBackground extends StatelessWidget {
+  const LiquidGlassAmbientBackground({
+    super.key,
+    required this.child,
+  });
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final glass = LiquidGlassTheme.of(context);
+    if (glass.isPureBlack) {
+      return ColoredBox(color: Colors.black, child: child);
+    }
+
+    final primary = glass.accentTint;
+    final colors = glass.isDark
+        ? [
+            Color.lerp(const Color(0xFF0A111D), primary, 0.08)!,
+            const Color(0xFF070A10),
+            Color.lerp(const Color(0xFF0C1018), primary, 0.05)!,
+          ]
+        : [
+            Color.lerp(const Color(0xFFDCE8F6), primary, 0.06)!,
+            const Color(0xFFEEF2F7),
+            Color.lerp(const Color(0xFFE3ECF5), primary, 0.04)!,
+          ];
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          stops: const [0.0, 0.48, 1.0],
+          colors: colors,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Top chrome wrapper for AppBars & sticky headers.
+///
+/// On iOS 26/27, floats transparently over the unified system canvas (no opaque
+/// gray header slab or dark horizontal dividing lines) so native `UIGlassEffect`
+/// pills and `UIButton.Configuration.glass()` controls stand out cleanly.
 class LiquidGlassHeader extends StatelessWidget {
   const LiquidGlassHeader({
     super.key,
@@ -579,6 +639,15 @@ class LiquidGlassHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget content = child;
+    if (padding != null) {
+      content = Padding(padding: padding!, child: content);
+    }
+
+    if (NativeIOSGlass.isIOS) {
+      return content;
+    }
+
     final glass = LiquidGlassTheme.of(context);
     final spec = glass.specFor(variant);
     final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
@@ -589,27 +658,14 @@ class LiquidGlassHeader extends StatelessWidget {
         ? Color.alphaBlend(tintColor!.withValues(alpha: 0.14), baseFill)
         : baseFill;
 
-    Widget content = child;
-    if (padding != null) {
-      content = Padding(padding: padding!, child: content);
-    }
-
     Widget header = DecoratedBox(
       decoration: BoxDecoration(
         color: fillColor,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            spec.topSheenColor.withValues(alpha: glass.isDark ? 0.08 : 0.30),
-            Colors.transparent,
-          ],
-        ),
         border: showBottomHairline
             ? Border(
                 bottom: BorderSide(
                   color: glass.hairlineColor,
-                  width: 0.6,
+                  width: 0.5,
                 ),
               )
             : null,

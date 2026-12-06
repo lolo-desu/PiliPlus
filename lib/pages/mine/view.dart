@@ -124,11 +124,12 @@ class _MediaPageState extends CommonPageState<MinePage>
             .map(
               (e) => Expanded(
                 child: LiquidGlassCard(
-                  borderRadius: const .all(.circular(16)),
+                  useNativeGlass: true,
+                  borderRadius: const .all(.circular(20)),
                   onTap: e.onTap,
-                  padding: const .symmetric(vertical: 12, horizontal: 4),
+                  padding: const .symmetric(vertical: 14, horizontal: 4),
                   child: Column(
-                    spacing: 7,
+                    spacing: 8,
                     mainAxisSize: .min,
                     mainAxisAlignment: .center,
                     children: [
@@ -137,9 +138,9 @@ class _MediaPageState extends CommonPageState<MinePage>
                         height: 36,
                         decoration: BoxDecoration(
                           shape: .circle,
-                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          color: colorScheme.primary.withValues(alpha: 0.14),
                         ),
-                        child: Icon(e.icon, size: 20, color: primary),
+                        child: Icon(e.icon, size: 19, color: colorScheme.primary),
                       ),
                       Text(
                         e.title,
@@ -162,16 +163,17 @@ class _MediaPageState extends CommonPageState<MinePage>
 
   Widget get _buildHeaderActions {
     const iconSize = 19.0;
-    const btnSize = 36.0;
+    const btnSize = 38.0;
     final iconColor = theme.colorScheme.onSurfaceVariant;
     return PlayerBar(
       left: widget.showBackBtn
           ? Padding(
-              padding: const EdgeInsets.only(left: 12),
+              padding: const EdgeInsets.only(left: 14),
               child: LiquidGlassIconButton(
                 size: btnSize,
-                variant: LiquidGlassVariant.subtle,
-                enableBlur: false,
+                sfSymbol: 'chevron.left',
+                symbolSize: 16,
+                variant: LiquidGlassVariant.regular,
                 tooltip: '返回',
                 onPressed: Get.back,
                 icon: Icon(
@@ -183,14 +185,15 @@ class _MediaPageState extends CommonPageState<MinePage>
             )
           : const SizedBox.shrink(),
       right: Row(
-        spacing: 7,
+        spacing: 9,
         mainAxisSize: .min,
         children: [
           if (!_mainController.hasHome) ...[
             LiquidGlassIconButton(
               size: btnSize,
-              variant: LiquidGlassVariant.subtle,
-              enableBlur: false,
+              sfSymbol: 'magnifyingglass',
+              symbolSize: 16,
+              variant: LiquidGlassVariant.regular,
               tooltip: '搜索',
               onPressed: () => Get.toNamed('/search'),
               icon: Icon(Icons.search_rounded, size: iconSize, color: iconColor),
@@ -200,8 +203,9 @@ class _MediaPageState extends CommonPageState<MinePage>
           if (GStorage.reply != null)
             LiquidGlassIconButton(
               size: btnSize,
-              variant: LiquidGlassVariant.subtle,
-              enableBlur: false,
+              sfSymbol: 'text.bubble',
+              symbolSize: 16,
+              variant: LiquidGlassVariant.regular,
               tooltip: '评论记录',
               onPressed: () => Get.toNamed('/myReply'),
               icon: Icon(
@@ -215,9 +219,13 @@ class _MediaPageState extends CommonPageState<MinePage>
               final anonymity = MineController.anonymity.value;
               return LiquidGlassIconButton(
                 size: btnSize,
-                variant: LiquidGlassVariant.subtle,
-                enableBlur: false,
+                sfSymbol: anonymity ? 'eye.slash.fill' : 'eye.slash',
+                symbolSize: 16,
+                variant: anonymity
+                    ? LiquidGlassVariant.prominent
+                    : LiquidGlassVariant.regular,
                 tintColor: anonymity ? theme.colorScheme.primary : null,
+                foregroundColor: anonymity ? Colors.white : null,
                 tooltip: "${anonymity ? '退出' : '进入'}无痕模式",
                 onPressed: MineController.onChangeAnonymity,
                 icon: Icon(
@@ -230,8 +238,9 @@ class _MediaPageState extends CommonPageState<MinePage>
           ),
           LiquidGlassIconButton(
             size: btnSize,
-            variant: LiquidGlassVariant.subtle,
-            enableBlur: false,
+            sfSymbol: 'person.2',
+            symbolSize: 16,
+            variant: LiquidGlassVariant.regular,
             tooltip: '切换账号',
             onPressed: () => LoginPageController.switchAccountDialog(context),
             icon: Icon(
@@ -241,22 +250,32 @@ class _MediaPageState extends CommonPageState<MinePage>
             ),
           ),
           Obx(
-            () => LiquidGlassIconButton(
-              size: btnSize,
-              variant: LiquidGlassVariant.subtle,
-              enableBlur: false,
-              tooltip: '切换至${controller.nextThemeType.label}主题',
-              onPressed: controller.onChangeTheme,
-              icon: IconTheme(
-                data: IconThemeData(size: iconSize, color: iconColor),
-                child: controller.themeType.value.icon,
-              ),
-            ),
+            () {
+              final themeType = controller.themeType.value;
+              final symbol = switch (themeType) {
+                .light => 'sun.max',
+                .dark => 'moon.stars',
+                .system => 'circle.lefthalf.filled',
+              };
+              return LiquidGlassIconButton(
+                size: btnSize,
+                sfSymbol: symbol,
+                symbolSize: 16,
+                variant: LiquidGlassVariant.regular,
+                tooltip: '切换至${controller.nextThemeType.label}主题',
+                onPressed: controller.onChangeTheme,
+                icon: IconTheme(
+                  data: IconThemeData(size: iconSize, color: iconColor),
+                  child: themeType.icon,
+                ),
+              );
+            },
           ),
           LiquidGlassIconButton(
             size: btnSize,
-            variant: LiquidGlassVariant.subtle,
-            enableBlur: false,
+            sfSymbol: 'gearshape',
+            symbolSize: 16,
+            variant: LiquidGlassVariant.regular,
             tooltip: '设置',
             onPressed: () => Get.toNamed('/setting', preventDuplicates: false),
             icon: Icon(
@@ -265,7 +284,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               color: iconColor,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
         ],
       ),
     );
@@ -296,8 +315,9 @@ class _MediaPageState extends CommonPageState<MinePage>
       final isVip = userInfo.vipStatus != null && userInfo.vipStatus! > 0;
       final userStat = controller.userStat.value;
       return LiquidGlassCard(
-        margin: const .fromLTRB(14, 4, 14, 10),
-        borderRadius: const .all(.circular(20)),
+        useNativeGlass: true,
+        margin: const .fromLTRB(14, 6, 14, 12),
+        borderRadius: const .all(.circular(24)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -623,10 +643,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     final secondary = theme.colorScheme.secondary;
     return Column(
       children: [
-        Divider(
-          height: 20,
-          color: theme.colorScheme.outline.withValues(alpha: 0.1),
-        ),
+        const SizedBox(height: 12),
         ListTile(
           dense: true,
           onTap: onPushDetail,
@@ -647,7 +664,7 @@ class _MediaPageState extends CommonPageState<MinePage>
                   WidgetSpan(
                     child: Icon(
                       Icons.arrow_forward_ios,
-                      size: 18,
+                      size: 16,
                       color: secondary,
                     ),
                   ),
@@ -656,9 +673,10 @@ class _MediaPageState extends CommonPageState<MinePage>
             ),
           ),
           trailing: LiquidGlassIconButton(
-            size: 32,
-            variant: LiquidGlassVariant.subtle,
-            enableBlur: false,
+            size: 34,
+            sfSymbol: 'arrow.clockwise',
+            symbolSize: 15,
+            variant: LiquidGlassVariant.regular,
             tooltip: '刷新',
             onPressed: tabCtr.onRefresh,
             icon: Icon(
