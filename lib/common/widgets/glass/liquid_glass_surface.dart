@@ -109,11 +109,20 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
 
     if (useNativeIOSGlass) {
       // Genuine Apple iOS 26/27 native UIGlassEffect (UIVisualEffectView +
-      // UICornerConfiguration) backing layer with transparent gesture passthrough.
+      // UICornerConfiguration) with generous transparent shadow-bleed halo so
+      // native elevation shadows never get clipped by UiKitView bounds.
+      const bleedH = 14.0;
+      const bleedT = 10.0;
+      const bleedB = 18.0;
       surface = Stack(
         fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
         children: [
-          Positioned.fill(
+          Positioned(
+            left: -bleedH,
+            right: -bleedH,
+            top: -bleedT,
+            bottom: -bleedB,
             child: NativeIOSGlassBackdrop(
               variant: widget.variant,
               isDark: glassTheme.isDark,
@@ -123,6 +132,9 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
               interactive: _isInteractive,
               tintColor: widget.tintColor,
               reducedFillColor: spec.reducedFillColor,
+              bleedHorizontal: bleedH,
+              bleedTop: bleedT,
+              bleedBottom: bleedB,
             ),
           ),
           if (_pressed)
@@ -455,6 +467,9 @@ class LiquidGlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glass = LiquidGlassTheme.of(context);
+    final isDark = glass.isDark;
+    final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
+
     Widget inner = child;
     if (padding != null) {
       inner = Padding(padding: padding!, child: inner);
@@ -469,14 +484,71 @@ class LiquidGlassCard extends StatelessWidget {
       );
     }
 
-    Widget card = Material(
-      color: color ?? glass.cardColor,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: borderRadius,
-        side: BorderSide(color: glass.cardBorderColor, width: 0.65),
+    final fillColor = color ??
+        (reduce
+            ? (isDark ? const Color(0xFF181A22) : Colors.white)
+            : glass.cardColor);
+
+    // Multi-layered frosted glass card: translucent luminous fill + diagonal
+    // light-refraction sheen + directional specular rim + soft floating shadow
+    // (zero live BackdropFilter/PlatformView per card -> locked 120fps scrolling).
+    Widget card = DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: RoundedSuperellipseBorder(borderRadius: borderRadius),
+        shadows: [
+          BoxShadow(
+            color: isDark
+                ? const Color(0x38000000)
+                : const Color(0x120A1628),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
+            spreadRadius: -3,
+          ),
+        ],
       ),
-      clipBehavior: clipBehavior,
-      child: inner,
+      child: ClipRSuperellipse(
+        borderRadius: borderRadius,
+        child: CustomPaint(
+          foregroundPainter: _LiquidSpecularRimPainter(
+            borderRadius: borderRadius,
+            highlightColor: isDark
+                ? Colors.white.withValues(alpha: 0.24)
+                : Colors.white.withValues(alpha: 0.95),
+            midColor: isDark
+                ? Colors.white.withValues(alpha: 0.07)
+                : const Color(0x120A1628),
+            shadowColor: isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : Colors.white.withValues(alpha: 0.60),
+            strokeWidth: 0.9,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: fillColor,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                stops: const [0.0, 0.45, 1.0],
+                colors: isDark
+                    ? [
+                        Colors.white.withValues(alpha: 0.09),
+                        Colors.transparent,
+                        glass.accentTint.withValues(alpha: 0.04),
+                      ]
+                    : [
+                        Colors.white.withValues(alpha: 0.62),
+                        Colors.white.withValues(alpha: 0.18),
+                        glass.accentTint.withValues(alpha: 0.045),
+                      ],
+              ),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: inner,
+            ),
+          ),
+        ),
+      ),
     );
 
     if (margin != null) {
@@ -493,7 +565,7 @@ class LiquidGlassHeader extends StatelessWidget {
     required this.child,
     this.variant = LiquidGlassVariant.regular,
     this.enableBlur = true,
-    this.showBottomHairline = true,
+    this.showBottomHairline = false,
     this.tintColor,
     this.padding,
   });

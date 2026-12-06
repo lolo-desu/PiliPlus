@@ -25,7 +25,7 @@ class SimpleScaffold extends StatelessWidget {
     if (appBar != null) {
       final theme = Theme.of(context);
       glassAppBar = LiquidGlassHeader(
-        showBottomHairline: true,
+        showBottomHairline: false,
         child: Theme(
           data: theme.copyWith(
             appBarTheme: theme.appBarTheme.copyWith(

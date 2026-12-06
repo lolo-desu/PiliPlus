@@ -31,25 +31,25 @@ class _RcmdPageState extends State<RcmdPage>
   Widget build(BuildContext context) {
     super.build(context);
     final colorScheme = ColorScheme.of(context);
-    final child = Container(
-      clipBehavior: .hardEdge,
-      margin: const .symmetric(horizontal: Style.safeSpace),
-      decoration: const BoxDecoration(borderRadius: Style.mdRadius),
-      child: refreshIndicator(
-        key: controller.refreshKey,
-        onRefresh: controller.onRefresh,
-        child: CustomScrollView(
-          controller: controller.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const .only(top: Style.cardSpace, bottom: 100),
-              sliver: Obx(
-                () => _buildBody(colorScheme, controller.loadingState.value),
-              ),
+    final child = refreshIndicator(
+      key: controller.refreshKey,
+      onRefresh: controller.onRefresh,
+      child: CustomScrollView(
+        controller: controller.scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const .fromLTRB(
+              Style.safeSpace,
+              Style.cardSpace,
+              Style.safeSpace,
+              108,
             ),
-          ],
-        ),
+            sliver: Obx(
+              () => _buildBody(colorScheme, controller.loadingState.value),
+            ),
+          ),
+        ],
       ),
     );
     if (PlatformUtils.isDesktop && Pref.showRefreshFAB) {

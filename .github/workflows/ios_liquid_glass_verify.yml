@@ -81,9 +81,12 @@ jobs:
           fi
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_light.png
 
-          # Switch to Dark Mode and capture
+          # Switch to Dark Mode, relaunch so Flutter picks up dark appearance cleanly, and capture
+          xcrun simctl terminate "$DEVICE_UDID" "$BUNDLE_ID" || true
           xcrun simctl ui "$DEVICE_UDID" appearance dark
-          sleep 4
+          sleep 2
+          xcrun simctl launch "$DEVICE_UDID" "$BUNDLE_ID"
+          sleep 10
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_dark.png
 
           # Dump any crash logs if present

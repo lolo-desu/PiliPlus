@@ -159,11 +159,11 @@ class LiquidGlassTheme extends ThemeExtension<LiquidGlassTheme> {
     final primary = colorScheme.primary;
 
     if (!isDark) {
-      // iOS 27 Light Mode: Crisp translucent cool-white canvas + luminous frosted
-      // chrome with strong specular rim catch-lights & high contrast legibility.
+      // iOS 27 Light Mode: Airy cool-tinted atmospheric canvas so frosted glass
+      // cards & native UIGlassEffect floating controls visibly glow & float.
       final tintedWhite = Color.lerp(Colors.white, primary, 0.035)!;
-      final canvas = Color.lerp(const Color(0xFFF2F3F7), primary, 0.025)!;
-      const cardSurface = Colors.white;
+      final canvas = Color.lerp(const Color(0xFFE8EEF5), primary, 0.035)!;
+      final cardSurface = tintedWhite.withValues(alpha: 0.72);
       final pillActive = Color.lerp(Colors.white, primary, 0.14)!;
 
       return LiquidGlassTheme(
@@ -171,10 +171,10 @@ class LiquidGlassTheme extends ThemeExtension<LiquidGlassTheme> {
         isPureBlack: false,
         canvasColor: canvas,
         cardColor: cardSurface,
-        cardBorderColor: const Color(0x14000000),
-        hairlineColor: const Color(0x16000000),
-        pillActiveColor: pillActive.withValues(alpha: 0.90),
-        pillActiveBorderColor: Colors.white.withValues(alpha: 0.92),
+        cardBorderColor: Colors.white.withValues(alpha: 0.88),
+        hairlineColor: const Color(0x12000000),
+        pillActiveColor: pillActive.withValues(alpha: 0.86),
+        pillActiveBorderColor: Colors.white.withValues(alpha: 0.96),
         pressHighlightColor: primary.withValues(alpha: 0.08),
         mediaDimmingEdgeColor: const Color(0x8A000000),
         accentTint: primary,
@@ -242,13 +242,15 @@ class LiquidGlassTheme extends ThemeExtension<LiquidGlassTheme> {
     // Deep obsidian base with luminous frosted graphite glass & crisp specular edge
     final baseDark = isPureBlack
         ? const Color(0xFF0A0A0C)
-        : Color.lerp(const Color(0xFF181920), primary, 0.045)!;
+        : Color.lerp(const Color(0xFF181B24), primary, 0.05)!;
     final canvas = isPureBlack
         ? Colors.black
-        : Color.lerp(const Color(0xFF0B0C10), primary, 0.025)!;
+        : Color.lerp(const Color(0xFF0A0D14), primary, 0.035)!;
     final cardSurface = isPureBlack
-        ? const Color(0xFF111216)
-        : Color.lerp(const Color(0xFF16171D), primary, 0.03)!;
+        ? const Color(0xCC13151C)
+        : Color.lerp(const Color(0xFF1C202B), primary, 0.04)!.withValues(
+            alpha: 0.72,
+          );
     final pillActive = Color.lerp(const Color(0xFF2C2E38), primary, 0.22)!;
 
     return LiquidGlassTheme(
@@ -256,8 +258,8 @@ class LiquidGlassTheme extends ThemeExtension<LiquidGlassTheme> {
       isPureBlack: isPureBlack,
       canvasColor: canvas,
       cardColor: cardSurface,
-      cardBorderColor: Colors.white.withValues(alpha: isPureBlack ? 0.10 : 0.08),
-      hairlineColor: Colors.white.withValues(alpha: 0.10),
+      cardBorderColor: Colors.white.withValues(alpha: isPureBlack ? 0.14 : 0.16),
+      hairlineColor: Colors.white.withValues(alpha: 0.09),
       pillActiveColor: pillActive.withValues(alpha: 0.88),
       pillActiveBorderColor: Colors.white.withValues(alpha: 0.24),
       pressHighlightColor: Colors.white.withValues(alpha: 0.09),

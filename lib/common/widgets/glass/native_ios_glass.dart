@@ -105,6 +105,9 @@ class NativeIOSGlassBackdrop extends StatefulWidget {
     this.interactive = false,
     this.tintColor,
     this.reducedFillColor,
+    this.bleedHorizontal = 0.0,
+    this.bleedTop = 0.0,
+    this.bleedBottom = 0.0,
   });
 
   final LiquidGlassVariant variant;
@@ -115,6 +118,9 @@ class NativeIOSGlassBackdrop extends StatefulWidget {
   final bool interactive;
   final Color? tintColor;
   final Color? reducedFillColor;
+  final double bleedHorizontal;
+  final double bleedTop;
+  final double bleedBottom;
 
   @override
   State<NativeIOSGlassBackdrop> createState() => _NativeIOSGlassBackdropState();
@@ -133,6 +139,9 @@ class _NativeIOSGlassBackdropState extends State<NativeIOSGlassBackdrop> {
     'topRight': widget.borderRadius.topRight.x,
     'bottomLeft': widget.borderRadius.bottomLeft.x,
     'bottomRight': widget.borderRadius.bottomRight.x,
+    'bleedHorizontal': widget.bleedHorizontal,
+    'bleedTop': widget.bleedTop,
+    'bleedBottom': widget.bleedBottom,
     if (widget.tintColor != null) 'tintColor': widget.tintColor!.toARGB32(),
     if (widget.reducedFillColor != null)
       'reducedFillColor': widget.reducedFillColor!.toARGB32(),
@@ -148,7 +157,10 @@ class _NativeIOSGlassBackdropState extends State<NativeIOSGlassBackdrop> {
         oldWidget.reduceTransparency != widget.reduceTransparency ||
         oldWidget.interactive != widget.interactive ||
         oldWidget.tintColor != widget.tintColor ||
-        oldWidget.reducedFillColor != widget.reducedFillColor) {
+        oldWidget.reducedFillColor != widget.reducedFillColor ||
+        oldWidget.bleedHorizontal != widget.bleedHorizontal ||
+        oldWidget.bleedTop != widget.bleedTop ||
+        oldWidget.bleedBottom != widget.bleedBottom) {
       _channel?.invokeMethod<void>('update', _buildParams()).catchError((_) {});
     }
   }
@@ -215,7 +227,7 @@ class NativeIOSTabBar extends StatefulWidget {
     required this.selectedIndex,
     required this.onSelected,
     this.tintColor,
-    this.height = 62.0,
+    this.height = 84.0,
   });
 
   final List<NativeIOSTabItem> items;
@@ -232,17 +244,21 @@ class _NativeIOSTabBarState extends State<NativeIOSTabBar> {
   MethodChannel? _channel;
   bool? _lastIsDark;
   Color? _lastTint;
+  double? _lastBottomInset;
 
   Map<String, dynamic> _buildParams(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final tint = widget.tintColor ?? theme.colorScheme.primary;
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     _lastIsDark = isDark;
     _lastTint = tint;
+    _lastBottomInset = bottomInset;
     return <String, dynamic>{
       'isDark': isDark,
       'tintColor': tint.toARGB32(),
       'selectedIndex': widget.selectedIndex,
+      'bottomInset': bottomInset,
       'items': [for (final item in widget.items) item.toMap()],
     };
   }
@@ -275,7 +291,11 @@ class _NativeIOSTabBarState extends State<NativeIOSTabBar> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final tint = widget.tintColor ?? theme.colorScheme.primary;
-    if (_channel != null && (_lastIsDark != isDark || _lastTint != tint)) {
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    if (_channel != null &&
+        (_lastIsDark != isDark ||
+            _lastTint != tint ||
+            _lastBottomInset != bottomInset)) {
       _syncNative(context);
     }
   }
@@ -288,7 +308,7 @@ class _NativeIOSTabBarState extends State<NativeIOSTabBar> {
       height: widget.height + bottomInset,
       child: UiKitView(
         viewType: 'piliplus/native_tab_bar',
-        hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        hitTestBehavior: PlatformViewHitTestBehavior.translucent,
         creationParams: _buildParams(context),
         creationParamsCodec: const StandardMessageCodec(),
         onPlatformViewCreated: (id) {
@@ -381,6 +401,8 @@ class _NativeIOSGlassButtonState extends State<NativeIOSGlassButton> {
     NativeIOSButtonStyle.prominentClear => 'prominentClear',
   };
 
+  static const double _shadowBleed = 10.0;
+
   Map<String, dynamic> _buildParams(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     _lastIsDark = isDark;
@@ -390,6 +412,7 @@ class _NativeIOSGlassButtonState extends State<NativeIOSGlassButton> {
       'symbol': widget.symbol,
       'symbolSize': widget.symbolSize,
       'enabled': widget.enabled,
+      'bleed': _shadowBleed,
       if (widget.title != null) 'title': widget.title,
       if (widget.foregroundColor != null)
         'foregroundColor': widget.foregroundColor!.toARGB32(),
@@ -430,25 +453,38 @@ class _NativeIOSGlassButtonState extends State<NativeIOSGlassButton> {
   @override
   Widget build(BuildContext context) {
     if (!NativeIOSGlass.isIOS) return widget.fallback;
+    final w = widget.width ?? widget.size;
+    final h = widget.size;
     return SizedBox(
-      width: widget.width ?? widget.size,
-      height: widget.size,
-      child: UiKitView(
-        viewType: 'piliplus/native_glass_button',
-        hitTestBehavior: PlatformViewHitTestBehavior.opaque,
-        creationParams: _buildParams(context),
-        creationParamsCodec: const StandardMessageCodec(),
-        onPlatformViewCreated: (id) {
-          _channel = MethodChannel('piliplus/native_glass_button/$id')
-            ..setMethodCallHandler((call) async {
-              if (call.method == 'onTap') {
-                widget.onPressed?.call();
-              } else if (call.method == 'onMenuSelected' &&
-                  call.arguments is int) {
-                widget.onMenuSelected?.call(call.arguments as int);
-              }
-            });
-        },
+      width: w,
+      height: h,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: -_shadowBleed,
+            right: -_shadowBleed,
+            top: -_shadowBleed,
+            bottom: -_shadowBleed,
+            child: UiKitView(
+              viewType: 'piliplus/native_glass_button',
+              hitTestBehavior: PlatformViewHitTestBehavior.translucent,
+              creationParams: _buildParams(context),
+              creationParamsCodec: const StandardMessageCodec(),
+              onPlatformViewCreated: (id) {
+                _channel = MethodChannel('piliplus/native_glass_button/$id')
+                  ..setMethodCallHandler((call) async {
+                    if (call.method == 'onTap') {
+                      widget.onPressed?.call();
+                    } else if (call.method == 'onMenuSelected' &&
+                        call.arguments is int) {
+                      widget.onMenuSelected?.call(call.arguments as int);
+                    }
+                  });
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

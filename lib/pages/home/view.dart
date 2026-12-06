@@ -46,9 +46,9 @@ class _HomePageState extends CommonPageState<HomePage>
     Widget tabBar;
     if (_homeController.tabs.length > 1) {
       tabBar = Padding(
-        padding: const EdgeInsets.only(top: 4, bottom: 4),
+        padding: const EdgeInsets.only(top: 2, bottom: 8),
         child: SizedBox(
-          height: 40,
+          height: 44,
           width: double.infinity,
           child: TabBar(
             controller: _homeController.tabController,
@@ -78,18 +78,8 @@ class _HomePageState extends CommonPageState<HomePage>
     }
     return Column(
       children: [
-        LiquidGlassHeader(
-          variant: LiquidGlassVariant.regular,
-          enableBlur: !NativeIOSGlass.isIOS,
-          showBottomHairline: _homeController.tabs.length > 1 || showTopBar,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showTopBar) customAppBar(),
-              tabBar,
-            ],
-          ),
-        ),
+        if (showTopBar) customAppBar(),
+        tabBar,
         Expanded(
           child: onBuild(
             tabBarView(
@@ -103,7 +93,7 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget customAppBar() {
-    const padding = EdgeInsets.fromLTRB(14, 6, 14, 2);
+    const padding = EdgeInsets.fromLTRB(14, 9, 14, 9);
     final child = Row(
       children: [
         searchBar(),
