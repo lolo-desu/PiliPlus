@@ -1,0 +1,540 @@
+import 'dart:io' show Platform;
+
+import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Native iOS 26/27 UIKit Liquid Glass bridge helpers.
+abstract final class NativeIOSGlass {
+  static const MethodChannel _uiChannel = MethodChannel('piliplus/native_ui');
+
+  /// True only when running on iOS (false in desktop/Android/widget tests).
+  static bool get isIOS => !kIsWeb && Platform.isIOS;
+
+  static Future<bool> isLiquidGlassAvailable() async {
+    if (!isIOS) return false;
+    try {
+      return await _uiChannel.invokeMethod<bool>('isLiquidGlassAvailable') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static void hapticSelection() {
+    if (!isIOS) return;
+    _uiChannel.invokeMethod<void>('hapticSelection').catchError((_) {});
+  }
+
+  static void hapticImpact([String style = 'light']) {
+    if (!isIOS) return;
+    _uiChannel
+        .invokeMethod<void>('hapticImpact', {'style': style})
+        .catchError((_) {});
+  }
+
+  /// Presents Apple's native iOS 26/27 Liquid Glass `UIAlertController(.alert)`.
+  static Future<bool?> showConfirmDialog({
+    required String title,
+    String? message,
+    String confirmTitle = '确认',
+    String cancelTitle = '取消',
+    bool isDestructive = false,
+    bool? isDark,
+    Color? tintColor,
+  }) async {
+    if (!isIOS) return null;
+    try {
+      return await _uiChannel.invokeMethod<bool>('showConfirmDialog', {
+        'title': title,
+        'message': ?message,
+        'confirmTitle': confirmTitle,
+        'cancelTitle': cancelTitle,
+        'isDestructive': isDestructive,
+        'isDark': ?isDark,
+        if (tintColor != null) 'tintColor': tintColor.toARGB32(),
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Presents Apple's native iOS 26/27 `UIAlertController(.actionSheet)`.
+  static Future<int?> showActionSheet({
+    String? title,
+    String? message,
+    String cancelTitle = '取消',
+    required List<({String title, bool destructive})> options,
+    bool? isDark,
+    Color? tintColor,
+  }) async {
+    if (!isIOS) return null;
+    try {
+      return await _uiChannel.invokeMethod<int>('showActionSheet', {
+        'title': ?title,
+        'message': ?message,
+        'cancelTitle': cancelTitle,
+        'options': [
+          for (final o in options)
+            {'title': o.title, 'destructive': o.destructive},
+        ],
+        'isDark': ?isDark,
+        if (tintColor != null) 'tintColor': tintColor.toARGB32(),
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Real iOS 26/27 `UIVisualEffectView(effect: UIGlassEffect)` passthrough backdrop.
+///
+/// Sits behind Flutter child widgets inside a `Stack` so Apple's native Metal
+/// compositor renders true optical refraction & rim highlights while Flutter
+/// retains 100% of gesture handling and layout.
+class NativeIOSGlassBackdrop extends StatefulWidget {
+  const NativeIOSGlassBackdrop({
+    super.key,
+    required this.variant,
+    required this.isDark,
+    required this.isCapsule,
+    required this.borderRadius,
+    required this.reduceTransparency,
+    this.interactive = false,
+    this.tintColor,
+    this.reducedFillColor,
+  });
+
+  final LiquidGlassVariant variant;
+  final bool isDark;
+  final bool isCapsule;
+  final BorderRadius borderRadius;
+  final bool reduceTransparency;
+  final bool interactive;
+  final Color? tintColor;
+  final Color? reducedFillColor;
+
+  @override
+  State<NativeIOSGlassBackdrop> createState() => _NativeIOSGlassBackdropState();
+}
+
+class _NativeIOSGlassBackdropState extends State<NativeIOSGlassBackdrop> {
+  MethodChannel? _channel;
+
+  Map<String, dynamic> _buildParams() => <String, dynamic>{
+    'variant': widget.variant == LiquidGlassVariant.clear ? 'clear' : 'regular',
+    'isDark': widget.isDark,
+    'isCapsule': widget.isCapsule,
+    'interactive': widget.interactive,
+    'reduceTransparency': widget.reduceTransparency,
+    'topLeft': widget.borderRadius.topLeft.x,
+    'topRight': widget.borderRadius.topRight.x,
+    'bottomLeft': widget.borderRadius.bottomLeft.x,
+    'bottomRight': widget.borderRadius.bottomRight.x,
+    if (widget.tintColor != null) 'tintColor': widget.tintColor!.toARGB32(),
+    if (widget.reducedFillColor != null)
+      'reducedFillColor': widget.reducedFillColor!.toARGB32(),
+  };
+
+  @override
+  void didUpdateWidget(NativeIOSGlassBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.variant != widget.variant ||
+        oldWidget.isDark != widget.isDark ||
+        oldWidget.isCapsule != widget.isCapsule ||
+        oldWidget.borderRadius != widget.borderRadius ||
+        oldWidget.reduceTransparency != widget.reduceTransparency ||
+        oldWidget.interactive != widget.interactive ||
+        oldWidget.tintColor != widget.tintColor ||
+        oldWidget.reducedFillColor != widget.reducedFillColor) {
+      _channel?.invokeMethod<void>('update', _buildParams()).catchError((_) {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: UiKitView(
+        viewType: 'piliplus/native_glass_view',
+        hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+        creationParams: _buildParams(),
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: (id) {
+          _channel = MethodChannel('piliplus/native_glass_view/$id');
+        },
+      ),
+    );
+  }
+}
+
+/// Tab descriptor for [NativeIOSTabBar].
+@immutable
+class NativeIOSTabItem {
+  const NativeIOSTabItem({
+    required this.title,
+    required this.symbol,
+    required this.selectedSymbol,
+    this.badge,
+  });
+
+  final String title;
+  final String symbol;
+  final String selectedSymbol;
+  final String? badge;
+
+  Map<String, dynamic> toMap() => {
+    'title': title,
+    'symbol': symbol,
+    'selectedSymbol': selectedSymbol,
+    'badge': ?badge,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is NativeIOSTabItem &&
+      other.title == title &&
+      other.symbol == symbol &&
+      other.selectedSymbol == selectedSymbol &&
+      other.badge == badge;
+
+  @override
+  int get hashCode => Object.hash(title, symbol, selectedSymbol, badge);
+}
+
+/// Real Apple iOS 26/27 floating Liquid Glass `UITabBar` PlatformView.
+///
+/// Renders the official system floating tab bar with draggable glass lens,
+/// SF Symbols, native badges, and full support for active-tab re-tap
+/// (scroll-to-top / double-tap refresh).
+class NativeIOSTabBar extends StatefulWidget {
+  const NativeIOSTabBar({
+    super.key,
+    required this.items,
+    required this.selectedIndex,
+    required this.onSelected,
+    this.tintColor,
+    this.height = 62.0,
+  });
+
+  final List<NativeIOSTabItem> items;
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final Color? tintColor;
+  final double height;
+
+  @override
+  State<NativeIOSTabBar> createState() => _NativeIOSTabBarState();
+}
+
+class _NativeIOSTabBarState extends State<NativeIOSTabBar> {
+  MethodChannel? _channel;
+  bool? _lastIsDark;
+  Color? _lastTint;
+
+  Map<String, dynamic> _buildParams(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = widget.tintColor ?? theme.colorScheme.primary;
+    _lastIsDark = isDark;
+    _lastTint = tint;
+    return <String, dynamic>{
+      'isDark': isDark,
+      'tintColor': tint.toARGB32(),
+      'selectedIndex': widget.selectedIndex,
+      'items': [for (final item in widget.items) item.toMap()],
+    };
+  }
+
+  void _syncNative(BuildContext context) {
+    final ch = _channel;
+    if (ch == null) return;
+    ch.invokeMethod<void>('update', _buildParams(context)).catchError((_) {});
+  }
+
+  @override
+  void didUpdateWidget(NativeIOSTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final itemsChanged =
+        oldWidget.items.length != widget.items.length ||
+        List.generate(
+          widget.items.length,
+          (i) => oldWidget.items[i] != widget.items[i],
+        ).any((e) => e);
+    if (itemsChanged ||
+        oldWidget.selectedIndex != widget.selectedIndex ||
+        oldWidget.tintColor != widget.tintColor) {
+      _syncNative(context);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tint = widget.tintColor ?? theme.colorScheme.primary;
+    if (_channel != null && (_lastIsDark != isDark || _lastTint != tint)) {
+      _syncNative(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    return SizedBox(
+      width: double.infinity,
+      height: widget.height + bottomInset,
+      child: UiKitView(
+        viewType: 'piliplus/native_tab_bar',
+        hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        creationParams: _buildParams(context),
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: (id) {
+          _channel = MethodChannel('piliplus/native_tab_bar/$id')
+            ..setMethodCallHandler((call) async {
+              if (call.method == 'onSelect' && call.arguments is int) {
+                widget.onSelected(call.arguments as int);
+              }
+            });
+        },
+      ),
+    );
+  }
+}
+
+/// Style variants for [NativeIOSGlassButton].
+enum NativeIOSButtonStyle { glass, clear, prominent, prominentClear }
+
+/// Menu item descriptor for native iOS `UIMenu` attached to [NativeIOSGlassButton].
+@immutable
+class NativeIOSMenuItem {
+  const NativeIOSMenuItem({
+    required this.title,
+    this.symbol,
+    this.checked = false,
+    this.destructive = false,
+  });
+
+  final String title;
+  final String? symbol;
+  final bool checked;
+  final bool destructive;
+
+  Map<String, dynamic> toMap() => {
+    'title': title,
+    'symbol': ?symbol,
+    'checked': checked,
+    'destructive': destructive,
+  };
+}
+
+/// Real Apple iOS 26/27 `UIButton.Configuration.glass()` / `.clearGlass()` /
+/// `.prominentGlass()` PlatformView with optional native `UIMenu`.
+///
+/// Automatically renders [fallback] on non-iOS platforms.
+class NativeIOSGlassButton extends StatefulWidget {
+  const NativeIOSGlassButton({
+    super.key,
+    required this.symbol,
+    required this.fallback,
+    this.title,
+    this.style = NativeIOSButtonStyle.glass,
+    this.size = 40.0,
+    this.width,
+    this.symbolSize = 17.0,
+    this.foregroundColor,
+    this.tintColor,
+    this.enabled = true,
+    this.menuItems,
+    this.onPressed,
+    this.onMenuSelected,
+  });
+
+  final String symbol;
+  final Widget fallback;
+  final String? title;
+  final NativeIOSButtonStyle style;
+  final double size;
+  final double? width;
+  final double symbolSize;
+  final Color? foregroundColor;
+  final Color? tintColor;
+  final bool enabled;
+  final List<NativeIOSMenuItem>? menuItems;
+  final VoidCallback? onPressed;
+  final ValueChanged<int>? onMenuSelected;
+
+  @override
+  State<NativeIOSGlassButton> createState() => _NativeIOSGlassButtonState();
+}
+
+class _NativeIOSGlassButtonState extends State<NativeIOSGlassButton> {
+  MethodChannel? _channel;
+  bool? _lastIsDark;
+
+  String get _styleName => switch (widget.style) {
+    NativeIOSButtonStyle.glass => 'glass',
+    NativeIOSButtonStyle.clear => 'clear',
+    NativeIOSButtonStyle.prominent => 'prominent',
+    NativeIOSButtonStyle.prominentClear => 'prominentClear',
+  };
+
+  Map<String, dynamic> _buildParams(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    _lastIsDark = isDark;
+    return <String, dynamic>{
+      'style': _styleName,
+      'isDark': isDark,
+      'symbol': widget.symbol,
+      'symbolSize': widget.symbolSize,
+      'enabled': widget.enabled,
+      if (widget.title != null) 'title': widget.title,
+      if (widget.foregroundColor != null)
+        'foregroundColor': widget.foregroundColor!.toARGB32(),
+      if (widget.tintColor != null) 'tintColor': widget.tintColor!.toARGB32(),
+      if (widget.menuItems != null)
+        'menuItems': [for (final m in widget.menuItems!) m.toMap()],
+    };
+  }
+
+  @override
+  void didUpdateWidget(NativeIOSGlassButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_channel != null &&
+        (oldWidget.symbol != widget.symbol ||
+            oldWidget.title != widget.title ||
+            oldWidget.style != widget.style ||
+            oldWidget.enabled != widget.enabled ||
+            oldWidget.foregroundColor != widget.foregroundColor ||
+            oldWidget.tintColor != widget.tintColor ||
+            oldWidget.menuItems != widget.menuItems)) {
+      _channel!
+          .invokeMethod<void>('update', _buildParams(context))
+          .catchError((_) {});
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (_channel != null && _lastIsDark != isDark) {
+      _channel!
+          .invokeMethod<void>('update', _buildParams(context))
+          .catchError((_) {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!NativeIOSGlass.isIOS) return widget.fallback;
+    return SizedBox(
+      width: widget.width ?? widget.size,
+      height: widget.size,
+      child: UiKitView(
+        viewType: 'piliplus/native_glass_button',
+        hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        creationParams: _buildParams(context),
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: (id) {
+          _channel = MethodChannel('piliplus/native_glass_button/$id')
+            ..setMethodCallHandler((call) async {
+              if (call.method == 'onTap') {
+                widget.onPressed?.call();
+              } else if (call.method == 'onMenuSelected' &&
+                  call.arguments is int) {
+                widget.onMenuSelected?.call(call.arguments as int);
+              }
+            });
+        },
+      ),
+    );
+  }
+}
+
+/// Real Apple iOS 26/27 `UISegmentedControl` PlatformView.
+///
+/// Automatically renders [fallback] on non-iOS platforms.
+class NativeIOSSegmentedControl extends StatefulWidget {
+  const NativeIOSSegmentedControl({
+    super.key,
+    required this.labels,
+    required this.selectedIndex,
+    required this.onChanged,
+    required this.fallback,
+    this.height = 36.0,
+  });
+
+  final List<String> labels;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+  final Widget fallback;
+  final double height;
+
+  @override
+  State<NativeIOSSegmentedControl> createState() =>
+      _NativeIOSSegmentedControlState();
+}
+
+class _NativeIOSSegmentedControlState extends State<NativeIOSSegmentedControl> {
+  MethodChannel? _channel;
+  bool? _lastIsDark;
+
+  Map<String, dynamic> _buildParams(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    _lastIsDark = isDark;
+    return <String, dynamic>{
+      'isDark': isDark,
+      'labels': widget.labels,
+      'selectedIndex': widget.selectedIndex,
+    };
+  }
+
+  @override
+  void didUpdateWidget(NativeIOSSegmentedControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_channel != null &&
+        (oldWidget.selectedIndex != widget.selectedIndex ||
+            oldWidget.labels != widget.labels)) {
+      _channel!
+          .invokeMethod<void>('update', _buildParams(context))
+          .catchError((_) {});
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (_channel != null && _lastIsDark != isDark) {
+      _channel!
+          .invokeMethod<void>('update', _buildParams(context))
+          .catchError((_) {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!NativeIOSGlass.isIOS) return widget.fallback;
+    return SizedBox(
+      width: double.infinity,
+      height: widget.height,
+      child: UiKitView(
+        viewType: 'piliplus/native_segmented_control',
+        hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        creationParams: _buildParams(context),
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: (id) {
+          _channel = MethodChannel('piliplus/native_segmented_control/$id')
+            ..setMethodCallHandler((call) async {
+              if (call.method == 'onChanged' && call.arguments is int) {
+                widget.onChanged(call.arguments as int);
+              }
+            });
+        },
+      ),
+    );
+  }
+}

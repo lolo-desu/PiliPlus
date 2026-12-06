@@ -1,0 +1,136 @@
+name: Verify & Build iOS Liquid Glass
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ios27-liquid-glass
+
+jobs:
+  verify-ios-simulator:
+    name: iOS 26 Simulator Smoke & Visual Verification
+    runs-on: macos-26
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+
+      - name: Set and Extract version
+        shell: pwsh
+        run: lib/scripts/build.ps1
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 iOS
+
+      - name: Run Flutter Widget Tests
+        run: flutter test --no-pub test/liquid_glass_test.dart
+
+      - name: Build iOS Simulator App (Xcode 26)
+        run: flutter build ios --simulator --debug --dart-define-from-file=pili_release.json --no-pub
+
+      - name: Boot iOS Simulator, Launch & Capture Screenshots
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun simctl list runtimes
+          DEVICE_UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          ios_runtimes = sorted([k for k in data if "iOS" in k], reverse=True)
+          for rt in ios_runtimes:
+              for d in data[rt]:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Using Simulator UDID: $DEVICE_UDID"
+          xcrun simctl boot "$DEVICE_UDID" || true
+          xcrun simctl bootstatus "$DEVICE_UDID" -b
+
+          APP_PATH="build/ios/iphonesimulator/Runner.app"
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist")
+          echo "Bundle ID: $BUNDLE_ID"
+
+          xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
+
+          # Capture Light Mode
+          xcrun simctl ui "$DEVICE_UDID" appearance light
+          PID=$(xcrun simctl launch "$DEVICE_UDID" "$BUNDLE_ID" | awk '{print $2}')
+          echo "Launched PID: $PID"
+          sleep 12
+
+          # Verify app did not crash
+          if ! xcrun simctl spawn "$DEVICE_UDID" launchctl list | grep -q "$BUNDLE_ID"; then
+            echo "WARNING: App process not found in launchctl list; checking crash logs..."
+            ls -la ~/Library/Logs/DiagnosticReports/ || true
+            find ~/Library/Logs/DiagnosticReports/ -name "*Runner*" -o -name "*PiliPlus*" -exec head -n 80 {} + || true
+          fi
+          xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_light.png
+
+          # Switch to Dark Mode and capture
+          xcrun simctl ui "$DEVICE_UDID" appearance dark
+          sleep 4
+          xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_dark.png
+
+          # Dump any crash logs if present
+          CRASH_COUNT=$(find ~/Library/Logs/DiagnosticReports/ -maxdepth 1 \( -name "*Runner*" -o -name "*PiliPlus*" \) 2>/dev/null | wc -l | tr -d ' ')
+          echo "Crash reports found: $CRASH_COUNT"
+          if [ "$CRASH_COUNT" -gt 0 ]; then
+            find ~/Library/Logs/DiagnosticReports/ -maxdepth 1 \( -name "*Runner*" -o -name "*PiliPlus*" \) -exec head -n 120 {} +
+            exit 1
+          fi
+
+      - name: Upload Simulator Screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iOS-Simulator-Screenshots
+          path: |
+            ios_sim_light.png
+            ios_sim_dark.png
+
+  build-ios-ipa:
+    name: Build Release IPA (iOS 26 SDK)
+    runs-on: macos-26
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+
+      - name: Set and Extract version
+        shell: pwsh
+        run: lib/scripts/build.ps1
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 iOS
+
+      - name: Build iOS IPA
+        run: |
+          flutter build ios --release --no-codesign --dart-define-from-file=pili_release.json --no-pub
+          ln -sf ./build/ios/iphoneos Payload
+          find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
+          zip -r9 PiliPlus_ios_${{env.version}}.ipa Payload/Runner.app
+
+      - name: Upload iOS IPA
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          name: iOS-release
+          path: PiliPlus_ios_*.ipa

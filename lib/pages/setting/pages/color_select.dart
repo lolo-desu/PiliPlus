@@ -97,7 +97,41 @@ class _ColorSelectPageState extends State<ColorSelectPage> {
           LiquidGlassSection(
             margin: padding + const .symmetric(horizontal: 14, vertical: 6),
             children: [
-              ListTile(
+              if (NativeIOSGlass.isIOS)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10,
+                    children: [
+                      Text('主题模式', style: titleStyle),
+                      Obx(
+                        () => NativeIOSSegmentedControl(
+                          labels: ThemeType.values.map((e) => e.label).toList(),
+                          selectedIndex: ctr.themeType.value.index,
+                          onChanged: (index) {
+                            final result = ThemeType.values[index];
+                            try {
+                              Get.find<MineController>().themeType.value =
+                                  result;
+                            } catch (_) {}
+                            ctr.themeType.value = result;
+                            GStorage.setting.put(
+                              SettingBoxKey.themeMode,
+                              result.index,
+                            );
+                            Get.changeThemeMode(
+                              ThemeUtils.themeMode = result.toThemeMode,
+                            );
+                          },
+                          fallback: const SizedBox.shrink(),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ListTile(
                 contentPadding: const .symmetric(horizontal: 16, vertical: 2),
                 onTap: () async {
                   final result = await showDialog<ThemeType>(

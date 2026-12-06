@@ -153,7 +153,42 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget? get _bottomNav {
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
-      if (_mainController.floatingNavBar) {
+      if (NativeIOSGlass.isIOS) {
+        bottomNav = Obx(() {
+          final dynCount = _mainController.dynCount.value;
+          final items = _mainController.navigationBars.map((e) {
+            final (symbol, selectedSymbol) = switch (e) {
+              NavigationBarType.home => ('house', 'house.fill'),
+              NavigationBarType.dynamics => (
+                'sparkles.rectangle.stack',
+                'sparkles.rectangle.stack.fill',
+              ),
+              NavigationBarType.mine => (
+                'person.crop.circle',
+                'person.crop.circle.fill',
+              ),
+            };
+            String? badge;
+            if (e == NavigationBarType.dynamics && dynCount > 0) {
+              badge = _mainController.dynamicBadgeMode == .number
+                  ? dynCount.toString()
+                  : '•';
+            }
+            return NativeIOSTabItem(
+              title: e.label,
+              symbol: symbol,
+              selectedSymbol: selectedSymbol,
+              badge: badge,
+            );
+          }).toList();
+
+          return NativeIOSTabBar(
+            items: items,
+            selectedIndex: _mainController.selectedIndex.value,
+            onSelected: _mainController.setIndex,
+          );
+        });
+      } else if (_mainController.floatingNavBar) {
         bottomNav = Obx(
           () => FloatingNavigationBar(
             onDestinationSelected: _mainController.setIndex,

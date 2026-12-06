@@ -80,6 +80,7 @@ class _HomePageState extends CommonPageState<HomePage>
       children: [
         LiquidGlassHeader(
           variant: LiquidGlassVariant.regular,
+          enableBlur: !NativeIOSGlass.isIOS,
           showBottomHairline: _homeController.tabs.length > 1 || showTopBar,
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -158,7 +159,7 @@ class _HomePageState extends CommonPageState<HomePage>
         variant: LiquidGlassVariant.prominent,
         height: 42,
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        enableBlur: false,
+        enableBlur: NativeIOSGlass.isIOS,
         showShadow: false,
         onTap: () => Get.toNamed(
           '/search',
@@ -260,16 +261,23 @@ Widget userAvatar({
             },
           );
         }
-        return LiquidGlassIconButton(
+        return NativeIOSGlassButton(
+          symbol: 'person.fill',
           size: 38,
-          variant: LiquidGlassVariant.subtle,
-          enableBlur: false,
-          tooltip: '点击登录',
+          style: NativeIOSButtonStyle.glass,
+          foregroundColor: colorScheme.primary,
           onPressed: mainController.toMinePage,
-          icon: Icon(
-            Icons.person_rounded,
-            size: 20,
-            color: colorScheme.primary,
+          fallback: LiquidGlassIconButton(
+            size: 38,
+            variant: LiquidGlassVariant.subtle,
+            enableBlur: false,
+            tooltip: '点击登录',
+            onPressed: mainController.toMinePage,
+            icon: Icon(
+              Icons.person_rounded,
+              size: 20,
+              color: colorScheme.primary,
+            ),
           ),
         );
       },
@@ -290,18 +298,29 @@ Widget msgBadge(MainController mainController) {
               ? const Alignment(0.55, -0.85)
               : const Alignment(0.85, -0.85),
           label: isNumBadge && count != null ? Text(count) : null,
-          child: LiquidGlassIconButton(
+          child: NativeIOSGlassButton(
+            symbol: 'bell',
             size: 38,
-            variant: LiquidGlassVariant.subtle,
-            enableBlur: false,
-            tooltip: '消息',
+            style: NativeIOSButtonStyle.glass,
             onPressed: () {
               mainController
                 ..clearUnreadMsg()
                 ..lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
               Get.toNamed('/whisper');
             },
-            icon: const Icon(Icons.notifications_none_rounded, size: 20),
+            fallback: LiquidGlassIconButton(
+              size: 38,
+              variant: LiquidGlassVariant.subtle,
+              enableBlur: false,
+              tooltip: '消息',
+              onPressed: () {
+                mainController
+                  ..clearUnreadMsg()
+                  ..lastCheckUnreadAt = DateTime.now().millisecondsSinceEpoch;
+                Get.toNamed('/whisper');
+              },
+              icon: const Icon(Icons.notifications_none_rounded, size: 20),
+            ),
           ),
         );
       }

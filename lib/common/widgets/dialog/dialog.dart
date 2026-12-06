@@ -10,6 +10,29 @@ Future<bool> showConfirmDialog({
   // @Deprecated('use `bool result = await showConfirmDialog()` instead')
   VoidCallback? onConfirm,
 }) async {
+  // Use Apple's native iOS 26/27 Liquid Glass UIAlertController when title &
+  // content are plain Text widgets, keeping full Flutter modal fallback for
+  // rich custom widgets (TextFields, forms, etc.).
+  if (NativeIOSGlass.isIOS &&
+      title is Text &&
+      title.data != null &&
+      (content == null || (content is Text && content.data != null))) {
+    final theme = Theme.of(context);
+    final nativeResult = await NativeIOSGlass.showConfirmDialog(
+      title: title.data!,
+      message: content is Text ? content.data : null,
+      isDark: theme.brightness == Brightness.dark,
+      tintColor: theme.colorScheme.primary,
+    );
+    if (nativeResult != null) {
+      if (nativeResult) {
+        onConfirm?.call();
+      }
+      return nativeResult;
+    }
+  }
+
+  if (!context.mounted) return false;
   return await showDialog<bool>(
         context: context,
         builder: (context) {

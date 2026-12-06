@@ -33,17 +33,25 @@ class _DynamicsPageState extends CommonPageState<DynamicsPage>
   Widget _createDynamicBtn(ColorScheme colorScheme, {bool isRight = true}) =>
       Padding(
         padding: isRight ? const .only(right: 12) : const .only(left: 12),
-        child: LiquidGlassIconButton(
+        child: NativeIOSGlassButton(
+          symbol: 'plus',
           size: 36,
-          variant: LiquidGlassVariant.prominent,
+          symbolSize: 16,
+          style: NativeIOSButtonStyle.prominent,
           tintColor: colorScheme.primary,
-          enableBlur: false,
-          tooltip: '发布动态',
           onPressed: () => CreateDynPanel.onCreateDyn(context),
-          icon: Icon(
-            Icons.add_rounded,
-            size: 20,
-            color: colorScheme.primary,
+          fallback: LiquidGlassIconButton(
+            size: 36,
+            variant: LiquidGlassVariant.prominent,
+            tintColor: colorScheme.primary,
+            enableBlur: false,
+            tooltip: '发布动态',
+            onPressed: () => CreateDynPanel.onCreateDyn(context),
+            icon: Icon(
+              Icons.add_rounded,
+              size: 20,
+              color: colorScheme.primary,
+            ),
           ),
         ),
       );

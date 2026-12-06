@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
+import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Core iOS 27 Liquid Glass surface primitive.
@@ -102,83 +103,119 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
       content = Padding(padding: widget.padding!, child: content);
     }
 
-    // Layered glass interior: fill + overhead refraction sheen + optional press bloom
-    Widget glassInterior = DecoratedBox(
-      decoration: BoxDecoration(
-        color: fillColor,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          stops: const [0.0, 0.42, 1.0],
-          colors: [
-            spec.topSheenColor,
-            Colors.transparent,
-            spec.bottomSheenColor,
-          ],
-        ),
-      ),
-      child: _pressed
-          ? ColoredBox(
-              color: glassTheme.pressHighlightColor,
-              child: content,
-            )
-          : content,
-    );
+    Widget surface;
+    final useNativeIOSGlass =
+        NativeIOSGlass.isIOS && widget.enableBlur && !reduceTransparency;
 
-    // Directional specular rim (top-left & bottom-right catch-lights)
-    if (widget.showSpecularRim) {
-      glassInterior = CustomPaint(
-        foregroundPainter: _LiquidSpecularRimPainter(
-          borderRadius: effectiveRadius,
-          highlightColor: spec.rimHighlightColor,
-          midColor: spec.rimMidColor,
-          shadowColor: spec.rimShadowColor,
-          strokeWidth: spec.borderWidth,
+    if (useNativeIOSGlass) {
+      // Genuine Apple iOS 26/27 native UIGlassEffect (UIVisualEffectView +
+      // UICornerConfiguration) backing layer with transparent gesture passthrough.
+      surface = Stack(
+        fit: StackFit.passthrough,
+        children: [
+          Positioned.fill(
+            child: NativeIOSGlassBackdrop(
+              variant: widget.variant,
+              isDark: glassTheme.isDark,
+              isCapsule: widget.isCapsule,
+              borderRadius: effectiveRadius,
+              reduceTransparency: reduceTransparency,
+              interactive: _isInteractive,
+              tintColor: widget.tintColor,
+              reducedFillColor: spec.reducedFillColor,
+            ),
+          ),
+          if (_pressed)
+            ClipRSuperellipse(
+              borderRadius: effectiveRadius,
+              child: ColoredBox(
+                color: glassTheme.pressHighlightColor,
+                child: content,
+              ),
+            )
+          else
+            content,
+        ],
+      );
+    } else {
+      // Layered glass interior: fill + overhead refraction sheen + optional press bloom
+      Widget glassInterior = DecoratedBox(
+        decoration: BoxDecoration(
+          color: fillColor,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            stops: const [0.0, 0.42, 1.0],
+            colors: [
+              spec.topSheenColor,
+              Colors.transparent,
+              spec.bottomSheenColor,
+            ],
+          ),
         ),
+        child: _pressed
+            ? ColoredBox(
+                color: glassTheme.pressHighlightColor,
+                child: content,
+              )
+            : content,
+      );
+
+      // Directional specular rim (top-left & bottom-right catch-lights)
+      if (widget.showSpecularRim) {
+        glassInterior = CustomPaint(
+          foregroundPainter: _LiquidSpecularRimPainter(
+            borderRadius: effectiveRadius,
+            highlightColor: spec.rimHighlightColor,
+            midColor: spec.rimMidColor,
+            shadowColor: spec.rimShadowColor,
+            strokeWidth: spec.borderWidth,
+          ),
+          child: glassInterior,
+        );
+      }
+
+      // Apply live BackdropFilter only when active & not reduced-transparency
+      if (shouldBlur) {
+        final filter = ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: TileMode.clamp,
+        );
+        glassInterior = widget.backdropKey != null
+            ? BackdropFilter.grouped(
+                filter: filter,
+                child: glassInterior,
+              )
+            : BackdropFilter(
+                filter: filter,
+                child: glassInterior,
+              );
+      }
+
+      // Continuous Apple superellipse clip
+      surface = ClipRSuperellipse(
+        borderRadius: effectiveRadius,
         child: glassInterior,
       );
-    }
 
-    // Apply live BackdropFilter only when active & not reduced-transparency
-    if (shouldBlur) {
-      final filter = ImageFilter.blur(
-        sigmaX: sigma,
-        sigmaY: sigma,
-        tileMode: TileMode.clamp,
-      );
-      glassInterior = widget.backdropKey != null
-          ? BackdropFilter.grouped(
-              filter: filter,
-              child: glassInterior,
-            )
-          : BackdropFilter(
-              filter: filter,
-              child: glassInterior,
-            );
-    }
-
-    // Continuous Apple superellipse clip
-    Widget surface = ClipRSuperellipse(
-      borderRadius: effectiveRadius,
-      child: glassInterior,
-    );
-
-    // Diffused outer shadow (outside clip so shadow renders smoothly)
-    if (widget.showShadow) {
-      surface = DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: RoundedSuperellipseBorder(borderRadius: effectiveRadius),
-          shadows: [
-            BoxShadow(
-              color: spec.shadowColor,
-              blurRadius: spec.shadowBlurRadius,
-              offset: spec.shadowOffset,
-              spreadRadius: -2,
-            ),
-          ],
-        ),
-        child: surface,
-      );
+      // Diffused outer shadow (outside clip so shadow renders smoothly)
+      if (widget.showShadow) {
+        surface = DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(borderRadius: effectiveRadius),
+            shadows: [
+              BoxShadow(
+                color: spec.shadowColor,
+                blurRadius: spec.shadowBlurRadius,
+                offset: spec.shadowOffset,
+                spreadRadius: -2,
+              ),
+            ],
+          ),
+          child: surface,
+        );
+      }
     }
 
     if (widget.width != null ||

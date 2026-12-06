@@ -1809,27 +1809,40 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                               child: Obx(() {
                                 final controlsLock =
                                     plPlayerController.controlsLock.value;
-                                return LiquidGlassIconButton(
+                                return NativeIOSGlassButton(
+                                  symbol: controlsLock
+                                      ? 'lock.fill'
+                                      : 'lock.open',
                                   size: 40,
-                                  variant: LiquidGlassVariant.clear,
-                                  backdropKey: _backdropKey,
-                                  showShadow: true,
-                                  tooltip: controlsLock ? '解锁' : '锁定',
-                                  icon: controlsLock
-                                      ? const Icon(
-                                          FontAwesomeIcons.lock,
-                                          size: 15,
-                                          color: Colors.white,
-                                        )
-                                      : const Icon(
-                                          FontAwesomeIcons.lockOpen,
-                                          size: 15,
-                                          color: Colors.white,
-                                        ),
+                                  symbolSize: 16,
+                                  style: NativeIOSButtonStyle.clear,
+                                  foregroundColor: Colors.white,
                                   onPressed: () =>
                                       plPlayerController.onLockControl(
                                         !controlsLock,
                                       ),
+                                  fallback: LiquidGlassIconButton(
+                                    size: 40,
+                                    variant: LiquidGlassVariant.clear,
+                                    backdropKey: _backdropKey,
+                                    showShadow: true,
+                                    tooltip: controlsLock ? '解锁' : '锁定',
+                                    icon: controlsLock
+                                        ? const Icon(
+                                            FontAwesomeIcons.lock,
+                                            size: 15,
+                                            color: Colors.white,
+                                          )
+                                        : const Icon(
+                                            FontAwesomeIcons.lockOpen,
+                                            size: 15,
+                                            color: Colors.white,
+                                          ),
+                                    onPressed: () =>
+                                        plPlayerController.onLockControl(
+                                          !controlsLock,
+                                        ),
+                                  ),
                                 );
                               }),
                             ),
@@ -1852,23 +1865,31 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                               visible: plPlayerController.showControls.value,
                               ignoring: false,
                               duration: const Duration(milliseconds: 150),
-                              child: LiquidGlassIconButton(
+                              child: NativeIOSGlassButton(
+                                symbol: 'camera.fill',
                                 size: 40,
-                                variant: LiquidGlassVariant.clear,
-                                backdropKey: _backdropKey,
-                                showShadow: true,
-                                tooltip: '截图',
-                                icon: const Icon(
-                                  Icons.photo_camera,
-                                  size: 19,
-                                  color: Colors.white,
-                                ),
-                                onLongPress:
-                                    (Platform.isAndroid || kDebugMode) &&
-                                        !isLive
-                                    ? _screenshotWebp
-                                    : null,
+                                symbolSize: 16,
+                                style: NativeIOSButtonStyle.clear,
+                                foregroundColor: Colors.white,
                                 onPressed: plPlayerController.takeScreenshot,
+                                fallback: LiquidGlassIconButton(
+                                  size: 40,
+                                  variant: LiquidGlassVariant.clear,
+                                  backdropKey: _backdropKey,
+                                  showShadow: true,
+                                  tooltip: '截图',
+                                  icon: const Icon(
+                                    Icons.photo_camera,
+                                    size: 19,
+                                    color: Colors.white,
+                                  ),
+                                  onLongPress:
+                                      (Platform.isAndroid || kDebugMode) &&
+                                          !isLive
+                                      ? _screenshotWebp
+                                      : null,
+                                  onPressed: plPlayerController.takeScreenshot,
+                                ),
                               ),
                             ),
                           ),
