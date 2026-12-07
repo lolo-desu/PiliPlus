@@ -234,7 +234,7 @@ class NativeIOSTabBar extends StatefulWidget {
     required this.onSelected,
     this.onSearch,
     this.tintColor,
-    this.height = 66.0,
+    this.height = 82.0,
   });
 
   final List<NativeIOSTabItem> items;
@@ -312,7 +312,7 @@ class _NativeIOSTabBarState extends State<NativeIOSTabBar> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    final bottomGap = bottomInset > 10 ? bottomInset - 14.0 : 8.0;
+    final bottomGap = bottomInset > 10 ? bottomInset - 24.0 : 4.0;
     return Padding(
       padding: EdgeInsets.only(bottom: bottomGap),
       child: SizedBox(
