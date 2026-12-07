@@ -361,19 +361,31 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   Widget build(BuildContext context) {
+    final fullBleedHomeIOS =
+        NativeIOSGlass.isIOS && _mainController.useBottomNav;
+    List<Widget> buildNavPages() => _mainController.navigationBars.map((i) {
+      if (fullBleedHomeIOS && i != NavigationBarType.home) {
+        return Padding(
+          padding: EdgeInsets.only(top: _padding.top),
+          child: i.page,
+        );
+      }
+      return i.page;
+    }).toList();
+
     Widget child;
     if (_mainController.mainTabBarView) {
       child = TabBarView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
         scrollDirection: _mainController.useBottomNav ? .horizontal : .vertical,
-        children: _mainController.navigationBars.map((i) => i.page).toList(),
+        children: buildNavPages(),
       );
     } else {
       child = PageView(
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
-        children: _mainController.navigationBars.map((i) => i.page).toList(),
+        children: buildNavPages(),
       );
     }
 
@@ -389,7 +401,10 @@ class _MainAppState extends PopScopeState<MainApp>
           child: bottomNav,
         );
       }
-      padding = _padding.copyWith(bottom: 0);
+      padding = _padding.copyWith(
+        top: fullBleedHomeIOS ? 0 : _padding.top,
+        bottom: 0,
+      );
     } else {
       sideBar = LiquidGlassSurface(
         variant: LiquidGlassVariant.regular,

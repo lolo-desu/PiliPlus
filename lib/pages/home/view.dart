@@ -77,14 +77,15 @@ class _HomePageState extends CommonPageState<HomePage>
       tabBar = const SizedBox(height: 6);
     }
     if (NativeIOSGlass.isIOS && showTopBar) {
-      // Apple iOS 26 scrollEdgeEffect floating top bar: video feed extends
-      // full-bleed underneath the floating UIGlassEffect category capsule &
-      // action orbs, refracting live through the glass and softly fading out
-      // near the top status bar instead of hard-clipping below the bar.
+      // Apple iOS 26 / MiniBili full-bleed scrollEdgeEffect floating top bar:
+      // video feed extends all the way behind the Dynamic Island / status bar
+      // and floating UIGlassEffect category capsule, refracting live through
+      // the glass and softly dissolving at the very top edge.
       final tabLabels = _homeController.tabs.map((e) => e.label).toList();
       final glass = LiquidGlassTheme.of(context);
       final mq = MediaQuery.of(context);
-      const topOverlayHeight = 56.0;
+      final statusTop = mq.viewPadding.top;
+      final topOverlayHeight = statusTop + 56.0;
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -99,23 +100,23 @@ class _HomePageState extends CommonPageState<HomePage>
               ),
             ),
           ),
-          // Soft top-edge fade scrim so scrolling cards dissolve cleanly above
-          // the floating glass controls without a harsh horizontal cut line.
+          // Soft top-edge scrollEdgeEffect fade behind status bar & floating bar
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: topOverlayHeight + 10,
+            height: topOverlayHeight + 14,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.42, 1.0],
+                    stops: const [0.0, 0.45, 0.78, 1.0],
                     colors: [
-                      glass.canvasColor,
-                      glass.canvasColor.withValues(alpha: 0.72),
+                      glass.canvasColor.withValues(alpha: 0.92),
+                      glass.canvasColor.withValues(alpha: 0.68),
+                      glass.canvasColor.withValues(alpha: 0.24),
                       glass.canvasColor.withValues(alpha: 0.0),
                     ],
                   ),
@@ -124,7 +125,7 @@ class _HomePageState extends CommonPageState<HomePage>
             ),
           ),
           Positioned(
-            top: 8,
+            top: statusTop + 6,
             left: 14,
             right: 14,
             child: Row(

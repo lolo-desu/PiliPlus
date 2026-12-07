@@ -3,6 +3,7 @@ import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -143,35 +144,81 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   @override
   Widget buildPage() {
     Widget child() => enableSlide ? slideList() : buildList();
+    final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
     return SimpleColoredBox(
-      color: theme.canvasColor,
+      color: isGlassSheet ? Colors.transparent : theme.canvasColor,
       child: MiniScaffold(
         body: widget.isVideoDetail
             ? Column(
                 children: [
-                  Container(
-                    height: 45,
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(
-                          width: 1,
-                          color: theme.dividerColor.withValues(alpha: 0.1),
+                  if (isGlassSheet)
+                    SizedBox(
+                      height: 64,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+                        child: Column(
+                          children: [
+                            const LiquidGlassDragHandle(),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: NativeIOSGlassButton(
+                                      symbol: '',
+                                      title: '关闭',
+                                      width: 64,
+                                      size: 34,
+                                      style: NativeIOSButtonStyle.glass,
+                                      foregroundColor: colorScheme.primary,
+                                      onPressed: Get.back,
+                                      fallback: TextButton(
+                                        onPressed: Get.back,
+                                        child: const Text('关闭'),
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    isDialogue ? '对话列表' : '评论详情',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    padding: const EdgeInsets.only(left: 12, right: 2),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: <Widget>[
-                        Text(isDialogue ? '对话列表' : '评论详情'),
-                        IconButton(
-                          tooltip: '关闭',
-                          icon: const Icon(Icons.close, size: 20),
-                          onPressed: Get.back,
+                    )
+                  else
+                    Container(
+                      height: 45,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            width: 1,
+                            color: theme.dividerColor.withValues(alpha: 0.1),
+                          ),
                         ),
-                      ],
+                      ),
+                      padding: const EdgeInsets.only(left: 12, right: 2),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          Text(isDialogue ? '对话列表' : '评论详情'),
+                          IconButton(
+                            tooltip: '关闭',
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: Get.back,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   Expanded(child: child()),
                 ],
               )
@@ -218,18 +265,35 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   }
 
   Widget _header(ReplyInfo firstFloor) {
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(
-          child: ReplyItemGrpc(
-            replyItem: firstFloor,
-            replyLevel: 2,
-            needDivider: false,
-            onReply: (replyItem) => controller.onReply(replyItem, index: -1),
-            upMid: widget.upMid ?? controller.upMid,
-            onCheckReply: controller.onCheckReply,
+    final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
+    final replyItem = ReplyItemGrpc(
+      replyItem: firstFloor,
+      replyLevel: 2,
+      needDivider: false,
+      onReply: (replyItem) => controller.onReply(replyItem, index: -1),
+      upMid: widget.upMid ?? controller.upMid,
+      onCheckReply: controller.onCheckReply,
+    );
+    if (isGlassSheet) {
+      final isDark = theme.brightness == Brightness.dark;
+      return SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: ClipRSuperellipse(
+            borderRadius: const BorderRadius.all(Radius.circular(18)),
+            child: ColoredBox(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.62),
+              child: replyItem,
+            ),
           ),
         ),
+      );
+    }
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: replyItem),
         SliverToBoxAdapter(
           child: Divider(
             height: 20,
@@ -242,8 +306,9 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   }
 
   Widget _sortWidget(ColorScheme colorScheme) {
+    final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
     return SliverPinnedHeader(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: isGlassSheet ? Colors.transparent : colorScheme.surface,
       child: Padding(
         padding: const .fromLTRB(12, 2.5, 6, 2.5),
         child: Row(

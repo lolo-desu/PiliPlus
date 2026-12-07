@@ -98,27 +98,54 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
     if (effectiveRadius != BorderRadius.zero) {
       final glass = LiquidGlassTheme.of(context);
       final spec = glass.regular;
+      final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
+      final sheetRadius = NativeIOSGlass.isIOS
+          ? const BorderRadius.vertical(top: Radius.circular(32))
+          : effectiveRadius;
 
-      content = DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: RoundedSuperellipseBorder(borderRadius: effectiveRadius),
-          shadows: [
-            BoxShadow(
-              color: spec.shadowColor,
-              blurRadius: spec.shadowBlurRadius,
-              offset: const Offset(0, -4),
-              spreadRadius: -2,
+      if (NativeIOSGlass.isIOS && widget.enableBackdropBlur && !reduce) {
+        content = Stack(
+          fit: StackFit.passthrough,
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: NativeIOSGlassBackdrop(
+                variant: LiquidGlassVariant.regular,
+                isDark: glass.isDark,
+                isCapsule: false,
+                borderRadius: sheetRadius,
+                reduceTransparency: reduce,
+                reducedFillColor: spec.reducedFillColor,
+              ),
+            ),
+            ClipRSuperellipse(
+              borderRadius: sheetRadius,
+              child: content,
             ),
           ],
-        ),
-        child: ClipRSuperellipse(
-          borderRadius: effectiveRadius,
-          child: ColoredBox(
-            color: glass.canvasColor,
-            child: content,
+        );
+      } else {
+        content = DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(borderRadius: sheetRadius),
+            shadows: [
+              BoxShadow(
+                color: spec.shadowColor,
+                blurRadius: spec.shadowBlurRadius,
+                offset: const Offset(0, -4),
+                spreadRadius: -2,
+              ),
+            ],
           ),
-        ),
-      );
+          child: ClipRSuperellipse(
+            borderRadius: sheetRadius,
+            child: ColoredBox(
+              color: glass.canvasColor,
+              child: content,
+            ),
+          ),
+        );
+      }
     }
 
     Widget bottomSheet = KeyedSubtree(

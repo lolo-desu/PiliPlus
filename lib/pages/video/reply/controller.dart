@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
+import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show MainListReply, ReplyInfo;
 import 'package:PiliPlus/grpc/reply.dart';
@@ -65,6 +67,7 @@ class VideoReplyController extends ReplyController<MainListReply>
   void replyReply(ReplyInfo replyItem, int? id) {
     videoCtr.childKey.currentState?.showBottomSheet(
       constraints: const BoxConstraints(),
+      dragHeight: NativeIOSGlass.isIOS ? 68.0 : kBottomSheetDragHeight,
       (context) => VideoReplyReplyPanel(
         id: id,
         oid: replyItem.oid.toInt(),

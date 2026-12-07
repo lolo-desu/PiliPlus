@@ -15,6 +15,7 @@ import 'package:PiliPlus/pages/common/reply/vote/reply_vote_item.dart';
 import 'package:PiliPlus/pages/video/reply/controller.dart';
 import 'package:PiliPlus/pages/video/reply/widgets/reply_item_grpc.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,6 +71,17 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final isIOS = NativeIOSGlass.isIOS;
+    void openReplyComposer() {
+      feedBack();
+      controller.onReply(
+        null,
+        oid: controller.videoCtr.aid,
+        replyType: controller.replyType,
+        mentionItem: controller.mentionItem,
+      );
+    }
+
     return fabAnimWrapper(
       child: refreshIndicator(
         onRefresh: controller.onRefresh,
@@ -80,82 +92,163 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
             physics: const AlwaysScrollableScrollPhysics(),
             key: const PageStorageKey(_VideoReplyPanelState),
             slivers: [
-              SliverFloatingHeaderWidget(
-                backgroundColor: colorScheme.surface,
-                child: Padding(
-                  padding: const .fromLTRB(12, 2.5, 6, 2.5),
-                  child: Obx(() {
-                    final sortType = controller.sortType.value;
-                    return Row(
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        Text(
-                          sortType.desc,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        TextButton.icon(
-                          style: Style.buttonStyle,
-                          onPressed: controller.queryBySort,
-                          icon: Icon(
-                            Icons.sort,
-                            size: 16,
-                            color: colorScheme.secondary,
+              if (!isIOS)
+                SliverFloatingHeaderWidget(
+                  backgroundColor: colorScheme.surface,
+                  child: Padding(
+                    padding: const .fromLTRB(12, 2.5, 6, 2.5),
+                    child: Obx(() {
+                      final sortType = controller.sortType.value;
+                      return Row(
+                        mainAxisAlignment: .spaceBetween,
+                        children: [
+                          Text(
+                            sortType.desc,
+                            style: const TextStyle(fontSize: 13),
                           ),
-                          label: Text(
-                            sortType.descShort,
-                            style: TextStyle(
-                              fontSize: 13,
+                          TextButton.icon(
+                            style: Style.buttonStyle,
+                            onPressed: controller.queryBySort,
+                            icon: Icon(
+                              Icons.sort,
+                              size: 16,
                               color: colorScheme.secondary,
                             ),
+                            label: Text(
+                              sortType.descShort,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: colorScheme.secondary,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    );
-                  }),
-                ),
-              ),
+                        ],
+                      );
+                    }),
+                  ),
+                )
+              else
+                const SliverToBoxAdapter(child: SizedBox(height: 6)),
               Obx(() => _buildBody(controller.loadingState.value)),
+              if (isIOS)
+                SliverToBoxAdapter(
+                  child: SizedBox(height: 76 + padding.bottom),
+                ),
             ],
           ),
           fab: SlideTransition(
             position: fabAnimation,
-            child: Padding(
-              padding: .only(
-                right: kFloatingActionButtonMargin,
-                bottom: kFloatingActionButtonMargin + padding.bottom,
-              ),
-              child: NativeIOSGlassButton(
-                symbol: 'arrowshape.turn.up.left.fill',
-                size: 50,
-                symbolSize: 19,
-                style: NativeIOSButtonStyle.prominent,
-                tintColor: colorScheme.primary,
-                foregroundColor: colorScheme.onPrimary,
-                onPressed: () {
-                  feedBack();
-                  controller.onReply(
-                    null,
-                    oid: controller.videoCtr.aid,
-                    replyType: controller.replyType,
-                    mentionItem: controller.mentionItem,
-                  );
-                },
-                fallback: FloatingActionButton(
-                  heroTag: null,
-                  onPressed: () {
-                    feedBack();
-                    controller.onReply(
-                      null,
-                      oid: controller.videoCtr.aid,
-                      replyType: controller.replyType,
-                      mentionItem: controller.mentionItem,
-                    );
-                  },
-                  tooltip: '发表评论',
-                  child: const Icon(Icons.reply),
-                ),
-              ),
-            ),
+            child: isIOS
+                ? SizedBox(
+                    width: MediaQuery.sizeOf(context).width,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        14,
+                        0,
+                        14,
+                        10 + padding.bottom,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: LiquidGlassPill(
+                              variant: LiquidGlassVariant.regular,
+                              enableBlur: true,
+                              height: 48,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              onTap: openReplyComposer,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.edit_note_rounded,
+                                    size: 20,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '写评论',
+                                    style: TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Obx(() {
+                            final count = controller.count.value;
+                            final sortType = controller.sortType.value;
+                            return LiquidGlassPill(
+                              variant: LiquidGlassVariant.regular,
+                              enableBlur: true,
+                              height: 48,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              onTap: () {
+                                NativeIOSGlass.hapticSelection();
+                                controller.queryBySort();
+                              },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (count >= 0) ...[
+                                    Icon(
+                                      Icons.chat_bubble_outline_rounded,
+                                      size: 16,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      NumUtils.numFormat(count),
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                  ],
+                                  Icon(
+                                    Icons.local_fire_department_rounded,
+                                    size: 17,
+                                    color: colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    sortType.descShort,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  )
+                : Padding(
+                    padding: .only(
+                      right: kFloatingActionButtonMargin,
+                      bottom: kFloatingActionButtonMargin + padding.bottom,
+                    ),
+                    child: FloatingActionButton(
+                      heroTag: null,
+                      onPressed: openReplyComposer,
+                      tooltip: '发表评论',
+                      child: const Icon(Icons.reply),
+                    ),
+                  ),
           ),
         ),
       ),
@@ -193,9 +286,10 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                 return buildFooter();
               } else {
                 final item = response[index];
-                final child = ReplyItemGrpc(
+                Widget child = ReplyItemGrpc(
                   replyItem: item,
                   replyLevel: widget.replyLevel,
+                  needDivider: !NativeIOSGlass.isIOS,
                   replyReply: controller.replyReply,
                   onReply: controller.onReply,
                   onDelete: (item, subIndex) =>
@@ -210,6 +304,13 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                     controller.replyType,
                   ),
                 );
+                if (NativeIOSGlass.isIOS) {
+                  child = LiquidGlassCard(
+                    margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+                    borderRadius: const BorderRadius.all(Radius.circular(18)),
+                    child: child,
+                  );
+                }
                 if (item.id == controller.targetRootRpId) {
                   return controller.colorAnimWrapper(
                     colorScheme,
