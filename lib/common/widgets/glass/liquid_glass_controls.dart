@@ -507,18 +507,16 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: LiquidGlassMotion.fluidCurve,
-      reverseCurve: Curves.easeInCubic,
-    );
     return AnimatedBuilder(
-      animation: curved,
+      animation: animation,
       builder: (context, child) {
-        final t = curved.value;
-        final scale = 0.48 + 0.52 * t;
+        final raw = animation.value.clamp(0.0, 1.0);
+        final t = animation.status == AnimationStatus.reverse
+            ? Curves.easeInCubic.transform(raw)
+            : LiquidGlassMotion.fluidCurve.transform(raw);
+        final scale = 0.56 + 0.44 * t;
         final radius = (1.0 - t) * 32.0;
-        final opacity = (t * 2.2).clamp(0.0, 1.0);
+        final opacity = (t * 2.4).clamp(0.0, 1.0);
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -532,7 +530,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
               child: Transform.scale(
                 alignment: _originAlignment,
                 scale: scale,
-                child: ClipRSuperellipse(
+                child: ClipRRect(
                   borderRadius: BorderRadius.all(Radius.circular(radius)),
                   clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
                   child: child,
@@ -717,7 +715,7 @@ class _LiquidGlassDismissiblePageState extends State<LiquidGlassDismissiblePage>
         offset: _offset,
         child: Transform.scale(
           scale: scale,
-          child: ClipRSuperellipse(
+          child: ClipRRect(
             borderRadius: BorderRadius.all(Radius.circular(radius)),
             clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
             child: widget.child,

@@ -525,7 +525,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         statusBackground = Stack(
                           fit: StackFit.expand,
                           children: [
-                            if (coverUrl.isNotEmpty)
+                            if (coverUrl.isNotEmpty && padding.top > 0)
                               ImageFiltered(
                                 imageFilter: ImageFilter.blur(
                                   sigmaX: 28,
@@ -1452,24 +1452,28 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
-    Widget result = videoDetailController.plPlayerController.darkVideoPage
+    final Widget pageBody =
+        videoDetailController.plPlayerController.darkVideoPage
         ? Theme(data: theme, child: child)
         : child;
     if (NativeIOSGlass.isIOS) {
-      result = Obx(
-        () => LiquidGlassDismissiblePage(
+      return Obx(() {
+        final fullScreen = isFullScreen;
+        final locked =
+            videoDetailController.plPlayerController.controlsLock.value;
+        return LiquidGlassDismissiblePage(
           enabled:
               isPortrait &&
-              !isFullScreen &&
+              !fullScreen &&
               !videoDetailController.plPlayerController.isPipMode &&
-              !videoDetailController.plPlayerController.controlsLock.value,
+              !locked,
           topPullBand: padding.top + 96,
           onDismiss: Get.back,
-          child: result,
-        ),
-      );
+          child: pageBody,
+        );
+      });
     }
-    return result;
+    return pageBody;
   }
 
   Widget buildTabBar({

@@ -83,7 +83,7 @@ jobs:
 
           xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
 
-          # Capture Light Mode
+          # Capture Light Mode Home + open VideoDetailPageV via bilibili:// deep link
           xcrun simctl ui "$DEVICE_UDID" appearance light
           PID=$(xcrun simctl launch "$DEVICE_UDID" "$BUNDLE_ID" | awk '{print $2}')
           echo "Launched PID: $PID"
@@ -97,13 +97,31 @@ jobs:
           fi
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_light.png
 
-          # Switch to Dark Mode, relaunch so Flutter picks up dark appearance cleanly, and capture
+          # Open a real video detail page through PageUtils.toVideoPage -> LiquidGlassZoomPageRoute
+          xcrun simctl openurl "$DEVICE_UDID" "bilibili://video/BV1GJ411x7h7?cid=137649199"
+          sleep 8
+          xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_video_light.png
+
+          # Switch to Dark Mode, relaunch so Flutter picks up dark appearance cleanly, and capture Home + Video
           xcrun simctl terminate "$DEVICE_UDID" "$BUNDLE_ID" || true
           xcrun simctl ui "$DEVICE_UDID" appearance dark
           sleep 2
           xcrun simctl launch "$DEVICE_UDID" "$BUNDLE_ID"
-          sleep 18
+          sleep 14
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_dark.png
+
+          xcrun simctl openurl "$DEVICE_UDID" "bilibili://video/BV1GJ411x7h7?cid=137649199"
+          sleep 8
+          xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_video_dark.png
+
+          # Check Simulator logs for any Flutter widget/build exceptions (e.g. StackOverflowError / Obx)
+          echo "=== Checking Simulator Runner logs for Flutter errors ==="
+          SIM_LOG=$(xcrun simctl spawn "$DEVICE_UDID" log show --last 3m --style compact --predicate 'process == "Runner"' 2>&1 || true)
+          echo "$SIM_LOG" | grep -E "EXCEPTION CAUGHT|StackOverflowError|improper use of a GetX|Another exception was thrown|flutter:" | tail -n 80 || true
+          if echo "$SIM_LOG" | grep -qE "EXCEPTION CAUGHT BY WIDGETS LIBRARY|StackOverflowError|improper use of a GetX"; then
+            echo "ERROR: Flutter runtime exception detected during Simulator verification!"
+            exit 1
+          fi
 
           # Dump any crash logs if present
           CRASH_COUNT=$(find ~/Library/Logs/DiagnosticReports/ -maxdepth 1 \( -name "*Runner*" -o -name "*PiliPlus*" \) 2>/dev/null | wc -l | tr -d ' ')
@@ -121,6 +139,8 @@ jobs:
           path: |
             ios_sim_light.png
             ios_sim_dark.png
+            ios_sim_video_light.png
+            ios_sim_video_dark.png
 
   build-ios-ipa:
     name: Build Release IPA (iOS 26 SDK)
