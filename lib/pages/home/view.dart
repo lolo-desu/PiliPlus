@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:PiliPlus/common/style.dart';
@@ -106,50 +107,20 @@ class _HomePageState extends CommonPageState<HomePage>
               ),
             ),
           ),
-          // Apple iOS 26 / MiniBili progressive blurred scrollEdgeEffect behind
-          // Dynamic Island & floating category capsule (blurred depth, not flat fog)
+          // Apple iOS 26 / MiniBili C2-continuous progressive scrollEdgeEffect
+          // behind Dynamic Island & floating category capsule: 3 overlapping
+          // cosine-feathered BackdropFilter bands + 9-stop smoothstep veil so
+          // blur and tint dissolve to exact 0.0 with ZERO visible boundary line.
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: statusTop + 16,
+            height: statusTop + 72,
             child: IgnorePointer(
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          glass.canvasColor.withValues(alpha: 0.56),
-                          glass.canvasColor.withValues(alpha: 0.16),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: statusTop + 16,
-            left: 0,
-            right: 0,
-            height: 46,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      glass.canvasColor.withValues(alpha: 0.16),
-                      glass.canvasColor.withValues(alpha: 0.0),
-                    ],
-                  ),
-                ),
+              child: _ProgressiveTopEdgeBlur(
+                statusTop: statusTop,
+                canvasColor: glass.canvasColor,
+                isDark: glass.isDark,
               ),
             ),
           ),
@@ -442,4 +413,110 @@ Widget msgBadge(MainController mainController) {
       return const SizedBox.shrink();
     },
   );
+}
+
+/// Seamless Apple iOS 26 C2-continuous progressive top scroll-edge blur.
+///
+/// Stacks 3 overlapping cosine-feathered `ShaderMask(dstIn)` + `BackdropFilter`
+/// bands (whose alpha reaches exact `0.0` before the bottom clip boundary) plus
+/// a 9-stop smoothstep canvas veil so neither the blur nor the atmospheric tint
+/// ever creates a visible horizontal boundary line over scrolling cards.
+class _ProgressiveTopEdgeBlur extends StatelessWidget {
+  const _ProgressiveTopEdgeBlur({
+    required this.statusTop,
+    required this.canvasColor,
+    required this.isDark,
+  });
+
+  final double statusTop;
+  final Color canvasColor;
+  final bool isDark;
+
+  static const _stops = <double>[
+    0.0,
+    0.125,
+    0.25,
+    0.375,
+    0.50,
+    0.625,
+    0.75,
+    0.875,
+    1.0,
+  ];
+
+  static final List<Color> _cosineMaskColors = List<Color>.unmodifiable([
+    for (final s in _stops)
+      Color.fromARGB(
+        s >= 0.96
+            ? 0
+            : (255.0 * math.pow(0.5 * (1.0 + math.cos(math.pi * s)), 1.5))
+                  .round()
+                  .clamp(0, 255),
+        255,
+        255,
+        255,
+      ),
+  ]);
+
+  Widget _featheredBand({
+    required double height,
+    required double sigma,
+  }) {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      height: height,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) => LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: _cosineMaskColors,
+          stops: _stops,
+        ).createShader(bounds),
+        child: ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: sigma,
+              sigmaY: sigma,
+              tileMode: TileMode.clamp,
+            ),
+            child: const ColoredBox(color: Colors.transparent),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final peakAlpha = isDark ? 0.62 : 0.54;
+    final veilColors = <Color>[
+      for (final s in _stops)
+        canvasColor.withValues(
+          alpha:
+              peakAlpha * math.pow(0.5 * (1.0 + math.cos(math.pi * s)), 1.75),
+        ),
+    ];
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _featheredBand(height: statusTop + 68, sigma: 3.5),
+        _featheredBand(height: statusTop + 44, sigma: 8.5),
+        _featheredBand(height: statusTop + 22, sigma: 16.0),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: veilColors,
+              stops: _stops,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

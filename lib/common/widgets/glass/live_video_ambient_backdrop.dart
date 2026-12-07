@@ -504,18 +504,59 @@ class _LiveAmbientReflectionPainter extends CustomPainter {
       );
     }
 
-    // 4. Crisp bottom-edge reflection strip so the transition into the top pixel
-    // row of the video player is optically seamless (zero hairline seam)
-    final edgeBandRect = Rect.fromLTWH(
-      0,
-      size.height * 0.52,
-      size.width,
-      size.height * 0.48,
-    );
+    // 4. Full-height C2-continuous reflection strip (no sub-rect cutoff or
+    //    piecewise kink at 0.52 — smooth power/cosine curve across 0.0..1.0 so
+    //    reflection blooms seamlessly upward with ZERO visible boundary line).
+    final maxEdgeA = isDark ? 225 : 190;
+    const edgeStops = <double>[
+      0.0,
+      0.15,
+      0.30,
+      0.45,
+      0.60,
+      0.74,
+      0.86,
+      0.94,
+      1.0,
+    ];
+    final edgeAlphaColors = <Color>[
+      for (final s in edgeStops)
+        Color.fromARGB(
+          (maxEdgeA * math.pow(s, 2.3)).round().clamp(0, 255),
+          255,
+          255,
+          255,
+        ),
+    ];
+
+    // 5. Smooth cosine-eased readability veil under the status bar & Dynamic
+    //    Island (zero derivative at both ends -> zero Mach banding / seam).
+    final baseVeil = isDark ? Colors.black : const Color(0xFFF2F2F7);
+    final peakVeilAlpha = isDark ? 0.44 : 0.36;
+    const veilStops = <double>[
+      0.0,
+      0.125,
+      0.25,
+      0.375,
+      0.50,
+      0.625,
+      0.75,
+      0.875,
+      1.0,
+    ];
+    final veilColors = <Color>[
+      for (final s in veilStops)
+        baseVeil.withValues(
+          alpha:
+              peakVeilAlpha *
+              math.pow(0.5 * (1.0 + math.cos(math.pi * s)), 1.6),
+        ),
+    ];
+
     canvas
-      ..saveLayer(edgeBandRect, Paint())
+      ..saveLayer(rect, Paint())
       ..drawRect(
-        edgeBandRect,
+        rect,
         Paint()
           ..shader = ui.Gradient.linear(
             Offset(0, size.height),
@@ -525,40 +566,25 @@ class _LiveAmbientReflectionPainter extends CustomPainter {
           ),
       )
       ..drawRect(
-        edgeBandRect,
+        rect,
         Paint()
           ..blendMode = BlendMode.dstIn
           ..shader = ui.Gradient.linear(
-            Offset(0, edgeBandRect.top),
-            Offset(0, edgeBandRect.bottom),
-            [
-              const Color(0x00FFFFFF),
-              Color.fromARGB(isDark ? 120 : 95, 255, 255, 255),
-              Color.fromARGB(isDark ? 215 : 185, 255, 255, 255),
-            ],
-            const [0.0, 0.58, 1.0],
+            Offset.zero,
+            Offset(0, size.height),
+            edgeAlphaColors,
+            edgeStops,
           ),
       )
       ..restore()
-      // 5. Gentle top readability veil under the status bar & Dynamic Island
       ..drawRect(
         rect,
         Paint()
           ..shader = ui.Gradient.linear(
             Offset.zero,
             Offset(0, size.height),
-            isDark
-                ? const [
-                    Color(0x6E000000),
-                    Color(0x28000000),
-                    Color(0x00000000),
-                  ]
-                : const [
-                    Color(0x5CF2F2F7),
-                    Color(0x20F2F2F7),
-                    Color(0x00F2F2F7),
-                  ],
-            const [0.0, 0.52, 1.0],
+            veilColors,
+            veilStops,
           ),
       );
   }
