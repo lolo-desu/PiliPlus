@@ -1,5 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
+import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
+import 'package:flutter/gestures.dart'
+    show HorizontalDragGestureRecognizer, VerticalDragGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
 /// iOS 27 Liquid Glass sliding capsule indicator for [TabBar].
@@ -245,5 +250,426 @@ class LiquidGlassSliderThumbShape extends SliderComponentShape {
   double isEnabledOrTween(Animation<double> enableAnimation) {
     return disabledThumbRadius +
         (enabledThumbRadius - disabledThumbRadius) * enableAnimation.value;
+  }
+}
+
+/// Action entry for [showLiquidGlassContextMenu].
+@immutable
+class LiquidGlassMenuAction {
+  const LiquidGlassMenuAction({
+    required this.title,
+    this.icon,
+    required this.onTap,
+    this.isDestructive = false,
+  });
+
+  final String title;
+  final Widget? icon;
+  final VoidCallback onTap;
+  final bool isDestructive;
+}
+
+/// Presents an Apple iOS 26/27 floating `UIGlassEffect` context menu anchored
+/// to [anchorRect] (e.g., a video card's `⋮` more button or toolbar menu).
+Future<void> showLiquidGlassContextMenu({
+  required BuildContext context,
+  required Rect anchorRect,
+  required List<LiquidGlassMenuAction> actions,
+  double minWidth = 196.0,
+  double maxWidth = 248.0,
+}) async {
+  if (actions.isEmpty) return;
+  NativeIOSGlass.hapticSelection();
+
+  final mq = MediaQuery.of(context);
+  final screenSize = mq.size;
+  final safePad = mq.padding;
+  const edgeMargin = 12.0;
+  const rowHeight = 44.0;
+  final estHeight = (actions.length * rowHeight + 12.0).clamp(
+    60.0,
+    screenSize.height * 0.65,
+  );
+  final menuWidth = maxWidth.clamp(minWidth, screenSize.width - edgeMargin * 2);
+
+  // Open below anchor if room permits; otherwise flip above anchor.
+  final spaceBelow =
+      screenSize.height - safePad.bottom - anchorRect.bottom - edgeMargin;
+  final openAbove = spaceBelow < estHeight && anchorRect.top > spaceBelow;
+
+  final double left = (anchorRect.right - menuWidth).clamp(
+    edgeMargin,
+    math.max(edgeMargin, screenSize.width - menuWidth - edgeMargin),
+  );
+  final double top = openAbove
+      ? (anchorRect.top - estHeight - 6.0).clamp(
+          safePad.top + edgeMargin,
+          math.max(
+            safePad.top + edgeMargin,
+            screenSize.height - safePad.bottom - estHeight - edgeMargin,
+          ),
+        )
+      : (anchorRect.bottom + 6.0).clamp(
+          safePad.top + edgeMargin,
+          math.max(
+            safePad.top + edgeMargin,
+            screenSize.height - safePad.bottom - estHeight - edgeMargin,
+          ),
+        );
+
+  final alignX = ((anchorRect.center.dx - left) / menuWidth * 2.0 - 1.0).clamp(
+    -1.0,
+    1.0,
+  );
+  final scaleAlignment = Alignment(alignX, openAbove ? 1.0 : -1.0);
+
+  VoidCallback? pendingAction;
+  await Navigator.of(context, rootNavigator: true).push<void>(
+    PageRouteBuilder<void>(
+      opaque: false,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: 0.14),
+      transitionDuration: const Duration(milliseconds: 240),
+      reverseTransitionDuration: const Duration(milliseconds: 170),
+      pageBuilder: (routeCtx, animation, _) {
+        final glass = LiquidGlassTheme.of(routeCtx);
+        final colorScheme = ColorScheme.of(routeCtx);
+        return Stack(
+          children: [
+            Positioned(
+              left: left,
+              top: top,
+              width: menuWidth,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: screenSize.height * 0.65,
+                ),
+                child: LiquidGlassSurface(
+                  variant: LiquidGlassVariant.regular,
+                  borderRadius: const BorderRadius.all(Radius.circular(20)),
+                  enableBlur: true,
+                  showShadow: true,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (int i = 0; i < actions.length; i++) ...[
+                            if (i > 0)
+                              Divider(
+                                height: 0.5,
+                                thickness: 0.5,
+                                indent: 14,
+                                endIndent: 14,
+                                color: glass.hairlineColor,
+                              ),
+                            InkWell(
+                              onTap: () {
+                                pendingAction = actions[i].onTap;
+                                Navigator.of(routeCtx).pop();
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 11,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        actions[i].title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: actions[i].isDestructive
+                                              ? colorScheme.error
+                                              : colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                    if (actions[i].icon != null) ...[
+                                      const SizedBox(width: 10),
+                                      IconTheme.merge(
+                                        data: IconThemeData(
+                                          size: 17,
+                                          color: actions[i].isDestructive
+                                              ? colorScheme.error
+                                              : colorScheme.onSurfaceVariant,
+                                        ),
+                                        child: actions[i].icon!,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      transitionsBuilder: (routeCtx, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: LiquidGlassMotion.fluidCurve,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            alignment: scaleAlignment,
+            scale: Tween<double>(begin: 0.84, end: 1.0).animate(curved),
+            child: child,
+          ),
+        );
+      },
+    ),
+  );
+  pendingAction?.call();
+}
+
+/// Apple iOS 26 App Store-style zoom-expand route for video detail pages.
+class LiquidGlassZoomPageRoute<T> extends PageRouteBuilder<T> {
+  LiquidGlassZoomPageRoute({
+    required WidgetBuilder builder,
+    super.settings,
+  }) : super(
+         opaque: false,
+         transitionDuration: const Duration(milliseconds: 340),
+         reverseTransitionDuration: const Duration(milliseconds: 260),
+         pageBuilder: (context, animation, secondaryAnimation) =>
+             builder(context),
+         transitionsBuilder: (context, animation, secondaryAnimation, child) {
+           final curved = CurvedAnimation(
+             parent: animation,
+             curve: LiquidGlassMotion.fluidCurve,
+             reverseCurve: Curves.easeInCubic,
+           );
+           return AnimatedBuilder(
+             animation: curved,
+             builder: (context, child) {
+               final t = curved.value;
+               final scale = 0.86 + 0.14 * t;
+               final radius = (1.0 - t) * 34.0;
+               return Stack(
+                 fit: StackFit.expand,
+                 children: [
+                   ColoredBox(
+                     color: Colors.black.withValues(alpha: 0.32 * t),
+                   ),
+                   Opacity(
+                     opacity: t.clamp(0.0, 1.0),
+                     child: Transform.scale(
+                       scale: scale,
+                       child: radius > 0.5
+                           ? ClipRSuperellipse(
+                               borderRadius: BorderRadius.all(
+                                 Radius.circular(radius),
+                               ),
+                               child: child,
+                             )
+                           : child,
+                     ),
+                   ),
+                 ],
+               );
+             },
+             child: child,
+           );
+         },
+       );
+}
+
+/// Interactive App Store-style 3-way zoom-dismiss wrapper:
+/// - Left edge swipe right
+/// - Right edge swipe left
+/// - Top center band pull down
+class LiquidGlassDismissiblePage extends StatefulWidget {
+  const LiquidGlassDismissiblePage({
+    super.key,
+    required this.child,
+    required this.onDismiss,
+    this.enabled = true,
+    this.edgeWidth = 28.0,
+    this.topPullBand = 120.0,
+  });
+
+  final Widget child;
+  final VoidCallback onDismiss;
+  final bool enabled;
+  final double edgeWidth;
+  final double topPullBand;
+
+  @override
+  State<LiquidGlassDismissiblePage> createState() =>
+      _LiquidGlassDismissiblePageState();
+}
+
+enum _DismissAxis { none, leftEdge, rightEdge, topDown }
+
+class _LiquidGlassDismissiblePageState extends State<LiquidGlassDismissiblePage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _resetController;
+  HorizontalDragGestureRecognizer? _hRecognizer;
+  VerticalDragGestureRecognizer? _vRecognizer;
+
+  _DismissAxis _axis = _DismissAxis.none;
+  double _progress = 0.0;
+  Offset _offset = Offset.zero;
+  double _startProgress = 0.0;
+  Offset _startOffset = Offset.zero;
+  double _screenWidth = 390.0;
+  double _screenHeight = 844.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _resetController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 240),
+        )..addListener(() {
+          final t = Curves.easeOutCubic.transform(_resetController.value);
+          setState(() {
+            _progress = _startProgress * (1.0 - t);
+            _offset = Offset.lerp(_startOffset, Offset.zero, t)!;
+          });
+        });
+
+    _hRecognizer = HorizontalDragGestureRecognizer(debugOwner: this)
+      ..onUpdate = _onHorizontalUpdate
+      ..onEnd = _onDragEnd
+      ..onCancel = _onDragCancel;
+    _vRecognizer = VerticalDragGestureRecognizer(debugOwner: this)
+      ..onUpdate = _onVerticalUpdate
+      ..onEnd = _onDragEnd
+      ..onCancel = _onDragCancel;
+  }
+
+  @override
+  void dispose() {
+    _resetController.dispose();
+    _hRecognizer?.dispose();
+    _vRecognizer?.dispose();
+    super.dispose();
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (!widget.enabled) return;
+    final pos = event.position;
+    if (pos.dx <= widget.edgeWidth) {
+      _axis = _DismissAxis.leftEdge;
+      _hRecognizer?.addPointer(event);
+    } else if (pos.dx >= _screenWidth - widget.edgeWidth) {
+      _axis = _DismissAxis.rightEdge;
+      _hRecognizer?.addPointer(event);
+    } else if (pos.dy <= widget.topPullBand &&
+        pos.dx >= _screenWidth * 0.22 &&
+        pos.dx <= _screenWidth * 0.78) {
+      _axis = _DismissAxis.topDown;
+      _vRecognizer?.addPointer(event);
+    } else {
+      _axis = _DismissAxis.none;
+    }
+  }
+
+  void _onHorizontalUpdate(DragUpdateDetails details) {
+    if (!widget.enabled) return;
+    final dx = details.primaryDelta ?? 0.0;
+    if (_axis == _DismissAxis.leftEdge) {
+      final nextX = math.max(0.0, _offset.dx + dx);
+      setState(() {
+        _offset = Offset(nextX * 0.45, 0);
+        _progress = (nextX / (_screenWidth * 0.65)).clamp(0.0, 1.0);
+      });
+    } else if (_axis == _DismissAxis.rightEdge) {
+      final nextX = math.min(0.0, _offset.dx + dx);
+      setState(() {
+        _offset = Offset(nextX * 0.45, 0);
+        _progress = (-nextX / (_screenWidth * 0.65)).clamp(0.0, 1.0);
+      });
+    }
+  }
+
+  void _onVerticalUpdate(DragUpdateDetails details) {
+    if (!widget.enabled || _axis != _DismissAxis.topDown) return;
+    final dy = details.primaryDelta ?? 0.0;
+    final nextY = math.max(0.0, _offset.dy + dy);
+    setState(() {
+      _offset = Offset(0, nextY * 0.55);
+      _progress = (nextY / (_screenHeight * 0.35)).clamp(0.0, 1.0);
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (_axis == _DismissAxis.none) return;
+    final v = details.primaryVelocity ?? 0.0;
+    final flingDismiss = switch (_axis) {
+      _DismissAxis.leftEdge => v > 480,
+      _DismissAxis.rightEdge => v < -480,
+      _DismissAxis.topDown => v > 480,
+      _DismissAxis.none => false,
+    };
+    _axis = _DismissAxis.none;
+    if (_progress >= 0.28 || flingDismiss) {
+      NativeIOSGlass.hapticImpact('light');
+      widget.onDismiss();
+    } else {
+      _animateBack();
+    }
+  }
+
+  void _onDragCancel() {
+    _axis = _DismissAxis.none;
+    if (_progress > 0) {
+      _animateBack();
+    }
+  }
+
+  void _animateBack() {
+    _startProgress = _progress;
+    _startOffset = _offset;
+    _resetController.forward(from: 0.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    _screenWidth = size.width;
+    _screenHeight = size.height;
+
+    final scale = 1.0 - 0.16 * _progress;
+    final radius = 34.0 * _progress;
+
+    Widget content = widget.child;
+    if (_progress > 0.001) {
+      content = Transform.translate(
+        offset: _offset,
+        child: Transform.scale(
+          scale: scale,
+          child: ClipRSuperellipse(
+            borderRadius: BorderRadius.all(Radius.circular(radius)),
+            child: content,
+          ),
+        ),
+      );
+    }
+
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      child: content,
+    );
   }
 }

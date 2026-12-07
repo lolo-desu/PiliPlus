@@ -713,8 +713,10 @@ private final class NativeTabBarViewFactory: NSObject, FlutterPlatformViewFactor
 
 // MARK: - 3. Native iOS 26/27 Floating Liquid Glass Category Capsule Strip (Pure Single-Layer UIGlassEffect + Crisp Accent Indicator)
 
-private final class NativeGlassTabStripView: UIView {
+private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
   private let outerGlassView = UIVisualEffectView(effect: nil)
+  private let fadeMaskContainer = UIView()
+  private let fadeMaskLayer = CAGradientLayer()
   private let scrollView = UIScrollView()
   private let contentHolder = UIView()
   private let underlineView = UIView()
@@ -739,12 +741,22 @@ private final class NativeGlassTabStripView: UIView {
     outerGlassView.translatesAutoresizingMaskIntoConstraints = false
     addSubview(outerGlassView)
 
+    fadeMaskContainer.backgroundColor = .clear
+    fadeMaskContainer.isOpaque = false
+    fadeMaskContainer.translatesAutoresizingMaskIntoConstraints = false
+    outerGlassView.contentView.addSubview(fadeMaskContainer)
+
+    fadeMaskLayer.startPoint = CGPoint(x: 0.0, y: 0.5)
+    fadeMaskLayer.endPoint = CGPoint(x: 1.0, y: 0.5)
+    fadeMaskContainer.layer.mask = fadeMaskLayer
+
     scrollView.showsHorizontalScrollIndicator = false
     scrollView.showsVerticalScrollIndicator = false
     scrollView.alwaysBounceHorizontal = false
     scrollView.backgroundColor = .clear
+    scrollView.delegate = self
     scrollView.translatesAutoresizingMaskIntoConstraints = false
-    outerGlassView.contentView.addSubview(scrollView)
+    fadeMaskContainer.addSubview(scrollView)
 
     contentHolder.backgroundColor = .clear
     contentHolder.translatesAutoresizingMaskIntoConstraints = false
@@ -766,10 +778,15 @@ private final class NativeGlassTabStripView: UIView {
       outerGlassView.topAnchor.constraint(equalTo: topAnchor),
       outerGlassView.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-      scrollView.leadingAnchor.constraint(equalTo: outerGlassView.contentView.leadingAnchor),
-      scrollView.trailingAnchor.constraint(equalTo: outerGlassView.contentView.trailingAnchor),
-      scrollView.topAnchor.constraint(equalTo: outerGlassView.contentView.topAnchor),
-      scrollView.bottomAnchor.constraint(equalTo: outerGlassView.contentView.bottomAnchor),
+      fadeMaskContainer.leadingAnchor.constraint(equalTo: outerGlassView.contentView.leadingAnchor),
+      fadeMaskContainer.trailingAnchor.constraint(equalTo: outerGlassView.contentView.trailingAnchor),
+      fadeMaskContainer.topAnchor.constraint(equalTo: outerGlassView.contentView.topAnchor),
+      fadeMaskContainer.bottomAnchor.constraint(equalTo: outerGlassView.contentView.bottomAnchor),
+
+      scrollView.leadingAnchor.constraint(equalTo: fadeMaskContainer.leadingAnchor),
+      scrollView.trailingAnchor.constraint(equalTo: fadeMaskContainer.trailingAnchor),
+      scrollView.topAnchor.constraint(equalTo: fadeMaskContainer.topAnchor),
+      scrollView.bottomAnchor.constraint(equalTo: fadeMaskContainer.bottomAnchor),
 
       contentHolder.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
       contentHolder.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
@@ -793,9 +810,52 @@ private final class NativeGlassTabStripView: UIView {
   override func layoutSubviews() {
     super.layoutSubviews()
     outerGlassView.layoutIfNeeded()
+    fadeMaskContainer.layoutIfNeeded()
     scrollView.layoutIfNeeded()
     contentHolder.layoutIfNeeded()
     positionUnderline(animated: false)
+    updateEdgeFadeMask()
+  }
+
+  func scrollViewDidScroll(_ scrollView: UIScrollView) {
+    updateEdgeFadeMask()
+  }
+
+  private func updateEdgeFadeMask() {
+    let bounds = fadeMaskContainer.bounds
+    guard bounds.width > 1, bounds.height > 1 else { return }
+
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    fadeMaskLayer.frame = bounds
+
+    let contentW = scrollView.contentSize.width
+    let maxOffset = max(0, contentW - bounds.width)
+    let offsetX = scrollView.contentOffset.x
+
+    let fadeLeft = maxOffset > 2 && offsetX > 1.5
+    let fadeRight = maxOffset > 2 && offsetX < (maxOffset - 1.5)
+
+    if !fadeLeft && !fadeRight {
+      fadeMaskLayer.colors = [UIColor.black.cgColor, UIColor.black.cgColor]
+      fadeMaskLayer.locations = [0.0, 1.0]
+    } else {
+      let leftStop = fadeLeft ? min(20.0 / bounds.width, 0.18) : 0.0
+      let rightStop = fadeRight ? max(1.0 - (24.0 / bounds.width), 0.80) : 1.0
+      fadeMaskLayer.colors = [
+        (fadeLeft ? UIColor.clear : UIColor.black).cgColor,
+        UIColor.black.cgColor,
+        UIColor.black.cgColor,
+        (fadeRight ? UIColor.clear : UIColor.black).cgColor,
+      ]
+      fadeMaskLayer.locations = [
+        0.0,
+        NSNumber(value: Double(leftStop)),
+        NSNumber(value: Double(rightStop)),
+        1.0,
+      ]
+    }
+    CATransaction.commit()
   }
 
   func apply(params: [String: Any]) {

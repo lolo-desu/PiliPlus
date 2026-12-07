@@ -40,16 +40,7 @@ class VideoPopupMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PopupMenuButton(
-      padding: EdgeInsets.zero,
-      icon: Icon(
-        Icons.more_vert_outlined,
-        color: Theme.of(context).colorScheme.outline,
-        size: iconSize,
-      ),
-      position: PopupMenuPosition.under,
-      itemBuilder: (context) =>
-          [
+    List<_VideoCustomAction> buildActions(BuildContext ctx) => [
                 if (videoItem.bvid?.isNotEmpty == true) ...[
                   _VideoCustomAction(
                     videoItem.bvid!,
@@ -400,21 +391,64 @@ class VideoPopupMenu extends StatelessWidget {
                       : const Icon(MdiIcons.incognito, size: 16),
                   MineController.onChangeAnonymity,
                 ),
-              ]
-              .map(
-                (e) => PopupMenuItem(
-                  height: menuItemHeight,
-                  onTap: e.onTap,
-                  child: Row(
-                    children: [
-                      e.icon,
-                      const SizedBox(width: 6),
-                      Text(e.title, style: const TextStyle(fontSize: 13)),
-                    ],
+              ];
+
+    if (NativeIOSGlass.isIOS) {
+      return Builder(
+        builder: (btnCtx) => IconButton(
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+          icon: Icon(
+            Icons.more_vert_outlined,
+            color: Theme.of(btnCtx).colorScheme.outline,
+            size: iconSize,
+          ),
+          onPressed: () {
+            final box = btnCtx.findRenderObject() as RenderBox?;
+            final anchorRect = box != null
+                ? box.localToGlobal(Offset.zero) & box.size
+                : const Rect.fromLTWH(200, 200, 28, 28);
+            final actions = buildActions(btnCtx);
+            showLiquidGlassContextMenu(
+              context: btnCtx,
+              anchorRect: anchorRect,
+              actions: [
+                for (final a in actions)
+                  LiquidGlassMenuAction(
+                    title: a.title,
+                    icon: a.icon,
+                    onTap: a.onTap,
                   ),
-                ),
-              )
-              .toList(),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
+    return PopupMenuButton(
+      padding: EdgeInsets.zero,
+      icon: Icon(
+        Icons.more_vert_outlined,
+        color: Theme.of(context).colorScheme.outline,
+        size: iconSize,
+      ),
+      position: PopupMenuPosition.under,
+      itemBuilder: (context) => buildActions(context)
+          .map(
+            (e) => PopupMenuItem(
+              height: menuItemHeight,
+              onTap: e.onTap,
+              child: Row(
+                children: [
+                  e.icon,
+                  const SizedBox(width: 6),
+                  Text(e.title, style: const TextStyle(fontSize: 13)),
+                ],
+              ),
+            ),
+          )
+          .toList(),
     );
   }
 }

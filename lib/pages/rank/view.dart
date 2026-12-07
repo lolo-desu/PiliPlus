@@ -51,7 +51,10 @@ class _RankPageState extends State<RankPage>
       indicatorWeight: 3,
       indicatorSize: .tab,
       controller: _rankController.tabController,
-      padding: .only(bottom: MediaQuery.paddingOf(context).bottom + 105),
+      padding: EdgeInsets.only(
+        top: MediaQuery.paddingOf(context).top,
+        bottom: MediaQuery.paddingOf(context).bottom + 105,
+      ),
       tabs: RankType.values.map((e) => VerticalTab(text: e.label)).toList(),
       onTap: (index) {
         if (!_rankController.tabController.indexIsChanging) {

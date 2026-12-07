@@ -38,6 +38,7 @@ class _ZonePageState extends State<ZonePage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final topPad = MediaQuery.paddingOf(context).top;
     return refreshIndicator(
       key: controller.refreshKey,
       onRefresh: controller.onRefresh,
@@ -46,7 +47,7 @@ class _ZonePageState extends State<ZonePage>
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.only(top: 7, bottom: 100),
+            padding: EdgeInsets.only(top: 7 + topPad, bottom: 100),
             sliver: Obx(() => _buildBody(controller.loadingState.value)),
           ),
         ],

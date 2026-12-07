@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -503,16 +504,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               : Obx(
                   () {
                     final scrollRatio = videoDetailController.scrollRatio.value;
+                    final coverUrl = videoDetailController.cover.value;
                     final brightness = colorScheme.brightness;
                     final Brightness statusBarBrightness;
                     final Brightness statusBarIconBrightness;
-                    final backgroundColor = isPortrait && scrollRatio > 0
-                        ? Color.lerp(
-                            Colors.black,
-                            colorScheme.surface,
-                            scrollRatio,
-                          )!
-                        : Colors.black;
                     if (isPortrait && scrollRatio >= 0.5) {
                       statusBarBrightness = brightness;
                       statusBarIconBrightness = brightness.reverse;
@@ -520,9 +515,72 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       statusBarBrightness = .dark;
                       statusBarIconBrightness = .light;
                     }
+                    Widget? statusBackground;
+                    if (isPortrait) {
+                      if (scrollRatio >= 0.99) {
+                        statusBackground = ColoredBox(
+                          color: colorScheme.surface,
+                        );
+                      } else {
+                        statusBackground = Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (coverUrl.isNotEmpty)
+                              ImageFiltered(
+                                imageFilter: ImageFilter.blur(
+                                  sigmaX: 28,
+                                  sigmaY: 28,
+                                  tileMode: TileMode.mirror,
+                                ),
+                                child: NetworkImgLayer(
+                                  src: coverUrl,
+                                  width: maxWidth,
+                                  height: padding.top,
+                                  borderRadius: BorderRadius.zero,
+                                  fadeInDuration: Duration.zero,
+                                  fadeOutDuration: Duration.zero,
+                                ),
+                              )
+                            else
+                              const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0xFF222226),
+                                      Color(0xFF0E0E10),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Color(0xA6000000),
+                                    Color(0x52000000),
+                                    Color(0x1A000000),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (scrollRatio > 0)
+                              ColoredBox(
+                                color: colorScheme.surface.withValues(
+                                  alpha: scrollRatio,
+                                ),
+                              ),
+                          ],
+                        );
+                      }
+                    }
                     return SimpleAppBar(
                       height: padding.top,
-                      backgroundColor: backgroundColor,
+                      backgroundColor: Colors.black,
+                      background: statusBackground,
                       brightness: brightness,
                       statusBarBrightness: statusBarBrightness,
                       statusBarIconBrightness: statusBarIconBrightness,
@@ -1394,9 +1452,24 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         child: child,
       );
     }
-    return videoDetailController.plPlayerController.darkVideoPage
+    Widget result = videoDetailController.plPlayerController.darkVideoPage
         ? Theme(data: theme, child: child)
         : child;
+    if (NativeIOSGlass.isIOS) {
+      result = Obx(
+        () => LiquidGlassDismissiblePage(
+          enabled:
+              isPortrait &&
+              !isFullScreen &&
+              !videoDetailController.plPlayerController.isPipMode &&
+              !videoDetailController.plPlayerController.controlsLock.value,
+          topPullBand: padding.top + 96,
+          onDismiss: Get.back,
+          child: result,
+        ),
+      );
+    }
+    return result;
   }
 
   Widget buildTabBar({

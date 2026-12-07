@@ -405,9 +405,9 @@ class _SettingPageState extends State<SettingPage> {
         ? const EdgeInsets.fromLTRB(6, 2, 6, 10)
         : const EdgeInsets.fromLTRB(14, 4, 14, 10),
     child: LiquidGlassPill(
-      variant: LiquidGlassVariant.prominent,
+      variant: LiquidGlassVariant.regular,
       height: 40,
-      enableBlur: false,
+      enableBlur: NativeIOSGlass.isIOS,
       showShadow: false,
       onTap: () => Get.toNamed('/settingsSearch'),
       child: Center(

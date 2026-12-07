@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,55 +30,84 @@ class _MultiSelectDialogState<T> extends State<MultiSelectDialog<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AlertDialog(
-      clipBehavior: Clip.hardEdge,
-      title: Text(widget.title),
-      contentPadding: const EdgeInsets.only(top: 12),
-      content: Material(
-        type: .transparency,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: widget.values.entries.map((i) {
-              return Builder(
-                builder: (context) {
-                  bool isChecked = _tempValues.contains(i.key);
-                  return CheckboxListTile(
-                    dense: true,
-                    value: isChecked,
-                    title: Text(
-                      i.value,
-                      style: theme.textTheme.titleMedium!,
+    final glass = LiquidGlassTheme.of(context);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      child: LiquidGlassModalContainer(
+        borderRadius: const BorderRadius.all(Radius.circular(26)),
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 360),
+        padding: const EdgeInsets.only(top: 20, bottom: 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+              child: Text(
+                widget.title,
+                style:
+                    theme.dialogTheme.titleTextStyle ??
+                    theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w600,
                     ),
-                    onChanged: (value) {
-                      isChecked
-                          ? _tempValues.remove(i.key)
-                          : _tempValues.add(i.key);
-                      (context as Element).markNeedsBuild();
-                    },
-                  );
-                },
-              );
-            }).toList(),
-          ),
+              ),
+            ),
+            Divider(height: 0.6, thickness: 0.6, color: glass.hairlineColor),
+            Flexible(
+              child: Material(
+                type: .transparency,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: widget.values.entries.map((i) {
+                      return Builder(
+                        builder: (context) {
+                          bool isChecked = _tempValues.contains(i.key);
+                          return CheckboxListTile(
+                            dense: true,
+                            value: isChecked,
+                            title: Text(
+                              i.value,
+                              style: theme.textTheme.titleMedium!,
+                            ),
+                            onChanged: (value) {
+                              isChecked
+                                  ? _tempValues.remove(i.key)
+                                  : _tempValues.add(i.key);
+                              (context as Element).markNeedsBuild();
+                            },
+                          );
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 16, right: 16, top: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: Get.back,
+                    child: Text(
+                      '取消',
+                      style: TextStyle(color: theme.colorScheme.outline),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Get.back(result: _tempValues),
+                    child: const Text('确定'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      actionsPadding: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
-      actions: [
-        TextButton(
-          onPressed: Get.back,
-          child: Text(
-            '取消',
-            style: TextStyle(
-              color: theme.colorScheme.outline,
-            ),
-          ),
-        ),
-        TextButton(
-          onPressed: () => Get.back(result: _tempValues),
-          child: const Text('确定'),
-        ),
-      ],
     );
   }
 }

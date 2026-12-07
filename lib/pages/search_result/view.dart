@@ -160,11 +160,11 @@ class _SearchResultPageState extends State<SearchResultPage>
                         .toList(),
                     isScrollable: true,
                     indicator: LiquidGlassTabIndicator(
-                      fillColor: glass.pillActiveColor,
-                      borderColor: glass.pillActiveBorderColor,
-                      shadowColor: glass.isDark
-                          ? const Color(0x36000000)
-                          : const Color(0x16000000),
+                      fillColor: theme.colorScheme.primary.withValues(
+                        alpha: glass.isDark ? 0.22 : 0.12,
+                      ),
+                      borderColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
                       insets: const EdgeInsets.symmetric(
                         horizontal: 3,
                         vertical: 4,

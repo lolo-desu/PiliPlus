@@ -90,18 +90,14 @@ class SelectDialog<T> extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(vertical: 1.5),
                           child: Material(
                             color: selected
-                                ? glass.pillActiveColor
+                                ? colorScheme.primary.withValues(
+                                    alpha: glass.isDark ? 0.22 : 0.12,
+                                  )
                                 : Colors.transparent,
-                            shape: RoundedSuperellipseBorder(
-                              borderRadius: const BorderRadius.all(
+                            shape: const RoundedSuperellipseBorder(
+                              borderRadius: BorderRadius.all(
                                 Radius.circular(14),
                               ),
-                              side: selected
-                                  ? BorderSide(
-                                      color: glass.pillActiveBorderColor,
-                                      width: 0.7,
-                                    )
-                                  : BorderSide.none,
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(

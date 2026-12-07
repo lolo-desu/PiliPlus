@@ -1,9 +1,10 @@
 import 'package:PiliPlus/common/skeleton/whisper_item.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
-import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart';
+import 'package:PiliPlus/grpc/bilibili/app/im/v1.pb.dart' hide Offset;
 import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/pages/whisper/controller.dart';
 import 'package:PiliPlus/pages/whisper/widgets/item.dart';
@@ -32,8 +33,11 @@ class _WhisperPageState extends State<WhisperPage> {
       appBar: AppBar(
         title: const Text('消息'),
         actions: [
-          IconButton(
+          LiquidGlassIconButton(
             tooltip: '新增粉丝',
+            sfSymbol: 'person.badge.plus',
+            size: 34,
+            symbolSize: 15,
             onPressed: () => Get.toNamed(
               '/webview',
               parameters: {
@@ -66,6 +70,39 @@ class _WhisperPageState extends State<WhisperPage> {
           Obx(() {
             final threeDotItems = _controller.threeDotItems.value;
             if (threeDotItems != null && threeDotItems.isNotEmpty) {
+              if (NativeIOSGlass.isIOS) {
+                return Builder(
+                  builder: (btnCtx) => LiquidGlassIconButton(
+                    sfSymbol: 'ellipsis',
+                    size: 34,
+                    symbolSize: 16,
+                    tooltip: '更多',
+                    icon: const Icon(Icons.more_horiz_rounded),
+                    onPressed: () {
+                      final box = btnCtx.findRenderObject() as RenderBox?;
+                      final anchorRect = box != null
+                          ? box.localToGlobal(Offset.zero) & box.size
+                          : const Rect.fromLTWH(320, 96, 34, 34);
+                      showLiquidGlassContextMenu(
+                        context: btnCtx,
+                        anchorRect: anchorRect,
+                        actions: [
+                          for (final e in threeDotItems)
+                            LiquidGlassMenuAction(
+                              title: e.title,
+                              icon: e.type.icon,
+                              onTap: () => e.type.action(
+                                context: context,
+                                controller: _controller,
+                                item: e,
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                );
+              }
               return PopupMenuButton(
                 itemBuilder: (context) {
                   return threeDotItems
@@ -90,7 +127,7 @@ class _WhisperPageState extends State<WhisperPage> {
             }
             return const SizedBox.shrink();
           }),
-          const SizedBox(width: 5),
+          const SizedBox(width: 10),
         ],
       ),
       body: refreshIndicator(

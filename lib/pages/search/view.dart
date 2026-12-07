@@ -118,9 +118,12 @@ class _SearchPageState extends State<SearchPage> {
         const SizedBox(width: 6),
         LiquidGlassIconButton(
           size: 36,
+          sfSymbol: 'magnifyingglass',
+          symbolSize: 15,
           variant: LiquidGlassVariant.prominent,
           tintColor: theme.colorScheme.primary,
-          enableBlur: false,
+          foregroundColor: theme.colorScheme.onPrimary,
+          enableBlur: NativeIOSGlass.isIOS,
           tooltip: '搜索',
           onPressed: _searchController.submit,
           icon: Icon(
@@ -134,10 +137,10 @@ class _SearchPageState extends State<SearchPage> {
       title: Padding(
         padding: const .only(right: 8),
         child: LiquidGlassPill(
-          variant: LiquidGlassVariant.prominent,
+          variant: LiquidGlassVariant.regular,
           height: 40,
           padding: const .symmetric(horizontal: 14),
-          enableBlur: false,
+          enableBlur: NativeIOSGlass.isIOS,
           showShadow: false,
           child: Row(
             children: [

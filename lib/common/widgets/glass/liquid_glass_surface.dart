@@ -149,6 +149,28 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
             content,
         ],
       );
+    } else if (NativeIOSGlass.isIOS) {
+      // On iOS when blur is disabled (e.g. inline badges/chips or Reduce
+      // Transparency), render Apple's clean borderless semantic fill — never
+      // fake hand-drawn wireframe borders or synthetic sheen gradients.
+      final iosFill = reduceTransparency
+          ? spec.reducedFillColor
+          : (widget.tintColor != null
+                ? widget.tintColor!.withValues(
+                    alpha: glassTheme.isDark ? 0.20 : 0.12,
+                  )
+                : (glassTheme.isDark
+                      ? Colors.white.withValues(alpha: 0.09)
+                      : Colors.black.withValues(alpha: 0.055)));
+      surface = ClipRSuperellipse(
+        borderRadius: effectiveRadius,
+        child: ColoredBox(
+          color: _pressed
+              ? Color.alphaBlend(glassTheme.pressHighlightColor, iosFill)
+              : iosFill,
+          child: content,
+        ),
+      );
     } else {
       // Layered glass interior: fill + overhead refraction sheen + optional press bloom
       Widget glassInterior = DecoratedBox(
@@ -505,7 +527,6 @@ class LiquidGlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glass = LiquidGlassTheme.of(context);
-    final isDark = glass.isDark;
     final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
 
     if (useNativeGlass && NativeIOSGlass.isIOS && !reduce) {
@@ -542,20 +563,9 @@ class LiquidGlassCard extends StatelessWidget {
     }
 
     Widget card = Material(
-      color: color ??
-          (reduce
-              ? glass.cardColor
-              : (isDark
-                    ? const Color(0xFF1C202B).withValues(alpha: 0.66)
-                    : Colors.white.withValues(alpha: 0.68))),
+      color: color ?? glass.cardColor,
       shape: RoundedSuperellipseBorder(
         borderRadius: borderRadius,
-        side: BorderSide(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.10)
-              : Colors.white.withValues(alpha: 0.72),
-          width: 0.6,
-        ),
       ),
       clipBehavior: clipBehavior,
       child: inner,
@@ -568,10 +578,8 @@ class LiquidGlassCard extends StatelessWidget {
   }
 }
 
-/// Atmospheric ambient canvas gradient inspired by iOS 26 / MiniBili.
-///
-/// Gives real Apple `UIGlassEffect` controls and translucent frosted cards a
-/// calm, luminous depth backdrop to refract against (respects Pure Black OLED).
+/// Official Apple iOS 26/27 neutral system canvas background (`#F2F2F7` Light /
+/// `#000000` Dark — zero synthetic blue gradients).
 class LiquidGlassAmbientBackground extends StatelessWidget {
   const LiquidGlassAmbientBackground({
     super.key,
@@ -583,34 +591,7 @@ class LiquidGlassAmbientBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final glass = LiquidGlassTheme.of(context);
-    if (glass.isPureBlack) {
-      return ColoredBox(color: Colors.black, child: child);
-    }
-
-    final primary = glass.accentTint;
-    final colors = glass.isDark
-        ? [
-            Color.lerp(const Color(0xFF0A111D), primary, 0.08)!,
-            const Color(0xFF070A10),
-            Color.lerp(const Color(0xFF0C1018), primary, 0.05)!,
-          ]
-        : [
-            Color.lerp(const Color(0xFFDCE8F6), primary, 0.06)!,
-            const Color(0xFFEEF2F7),
-            Color.lerp(const Color(0xFFE3ECF5), primary, 0.04)!,
-          ];
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          stops: const [0.0, 0.48, 1.0],
-          colors: colors,
-        ),
-      ),
-      child: child,
-    );
+    return ColoredBox(color: glass.canvasColor, child: child);
   }
 }
 

@@ -59,6 +59,7 @@ class _HotPageState extends State<HotPage>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final topPad = MediaQuery.paddingOf(context).top;
     return refreshIndicator(
       key: controller.refreshKey,
       onRefresh: controller.onRefresh,
@@ -66,6 +67,7 @@ class _HotPageState extends State<HotPage>
         physics: const AlwaysScrollableScrollPhysics(),
         controller: controller.scrollController,
         slivers: [
+          if (topPad > 0) SliverToBoxAdapter(child: SizedBox(height: topPad)),
           if (Pref.showHotRcmd)
             SliverToBoxAdapter(
               child: Padding(

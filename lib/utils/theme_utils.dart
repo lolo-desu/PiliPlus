@@ -196,15 +196,14 @@ abstract final class ThemeUtils {
         indicatorShape: const StadiumBorder(),
       ),
       snackBarTheme: SnackBarThemeData(
-        elevation: 0,
+        elevation: 6,
         behavior: SnackBarBehavior.floating,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(18)),
-          side: pillBorder,
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(18)),
         ),
         actionTextColor: harmonizedScheme.primary,
         closeIconColor: harmonizedScheme.onSurfaceVariant,
-        backgroundColor: glass.prominent.reducedFillColor,
+        backgroundColor: isDark ? const Color(0xFF2C2C2E) : Colors.white,
         contentTextStyle: TextStyle(
           fontFamily: fontFamily,
           fontWeight: fontWeight,
@@ -215,10 +214,9 @@ abstract final class ThemeUtils {
         elevation: 10,
         shadowColor: glass.regular.shadowColor,
         surfaceTintColor: Colors.transparent,
-        color: glass.regular.reducedFillColor,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(18)),
-          side: pillBorder,
+        color: isDark ? const Color(0xFF2C2C2E) : Colors.white,
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
         ),
       ),
       cardTheme: CardThemeData(
@@ -227,9 +225,8 @@ abstract final class ThemeUtils {
         color: glass.cardColor,
         shadowColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
-          side: BorderSide(color: glass.cardBorderColor, width: 0.65),
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -246,14 +243,8 @@ abstract final class ThemeUtils {
         elevation: 0,
         shadowColor: glass.regular.shadowColor,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(26)),
-          side: BorderSide(
-            color: glass.regular.rimHighlightColor.withValues(
-              alpha: isDark ? 0.24 : 0.72,
-            ),
-            width: 0.85,
-          ),
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(26)),
         ),
         titleTextStyle: TextStyle(
           fontSize: 17.5,
@@ -262,21 +253,20 @@ abstract final class ThemeUtils {
           letterSpacing: -0.2,
           color: harmonizedScheme.onSurface,
         ),
-        backgroundColor: glass.regular.reducedFillColor,
+        backgroundColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
         constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        backgroundColor: glass.regular.reducedFillColor,
-        modalBackgroundColor: glass.regular.reducedFillColor,
+        backgroundColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+        modalBackgroundColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
         dragHandleColor: isDark
             ? Colors.white.withValues(alpha: 0.30)
             : Colors.black.withValues(alpha: 0.20),
         dragHandleSize: const Size(36, 4.5),
-        shape: RoundedSuperellipseBorder(
+        shape: const RoundedSuperellipseBorder(
           borderRadius: Style.bottomSheetRadius,
-          side: BorderSide(color: glass.hairlineColor, width: 0.75),
         ),
       ),
       sliderTheme: SliderThemeData(
@@ -306,14 +296,10 @@ abstract final class ThemeUtils {
           fontFamily: fontFamily,
           fontWeight: fontWeight,
         ),
-        decoration: ShapeDecoration(
-          color: const Color(0xD91A1C22),
+        decoration: const ShapeDecoration(
+          color: Color(0xE01C1C1E),
           shape: RoundedSuperellipseBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(12)),
-            side: BorderSide(
-              color: Colors.white.withValues(alpha: 0.20),
-              width: 0.75,
-            ),
+            borderRadius: BorderRadius.all(Radius.circular(12)),
           ),
         ),
       ),
@@ -468,9 +454,8 @@ abstract final class ThemeUtils {
       ),
       cardTheme: theme.cardTheme.copyWith(
         color: oledGlass.cardColor,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
-          side: BorderSide(color: oledGlass.cardBorderColor, width: 0.65),
+        shape: const RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
         ),
       ),
       dialogTheme: theme.dialogTheme.copyWith(

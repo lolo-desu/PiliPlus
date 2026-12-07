@@ -77,14 +77,56 @@ class _HomePageState extends CommonPageState<HomePage>
       tabBar = const SizedBox(height: 6);
     }
     if (NativeIOSGlass.isIOS && showTopBar) {
-      // MiniBili / iOS 26 style: single clean floating row — native UIGlassEffect
-      // category capsule on the left + floating circular glass actions on the right
-      // (search orb sits natively next to the floating bottom tab bar).
+      // Apple iOS 26 scrollEdgeEffect floating top bar: video feed extends
+      // full-bleed underneath the floating UIGlassEffect category capsule &
+      // action orbs, refracting live through the glass and softly fading out
+      // near the top status bar instead of hard-clipping below the bar.
       final tabLabels = _homeController.tabs.map((e) => e.label).toList();
-      return Column(
+      final glass = LiquidGlassTheme.of(context);
+      final mq = MediaQuery.of(context);
+      const topOverlayHeight = 56.0;
+      return Stack(
+        fit: StackFit.expand,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+          MediaQuery(
+            data: mq.copyWith(
+              padding: mq.padding.copyWith(top: topOverlayHeight),
+            ),
+            child: onBuild(
+              tabBarView(
+                controller: _homeController.tabController,
+                children: _homeController.tabs.map((e) => e.page).toList(),
+              ),
+            ),
+          ),
+          // Soft top-edge fade scrim so scrolling cards dissolve cleanly above
+          // the floating glass controls without a harsh horizontal cut line.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: topOverlayHeight + 10,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.42, 1.0],
+                    colors: [
+                      glass.canvasColor,
+                      glass.canvasColor.withValues(alpha: 0.72),
+                      glass.canvasColor.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 8,
+            left: 14,
+            right: 14,
             child: Row(
               children: [
                 if (_homeController.tabs.length > 1)
@@ -113,14 +155,6 @@ class _HomePageState extends CommonPageState<HomePage>
                   mainController: _mainController,
                 ),
               ],
-            ),
-          ),
-          Expanded(
-            child: onBuild(
-              tabBarView(
-                controller: _homeController.tabController,
-                children: _homeController.tabs.map((e) => e.page).toList(),
-              ),
             ),
           ),
         ],
@@ -254,12 +288,12 @@ Widget userAvatar({
                 clipBehavior: .none,
                 children: [
                   LiquidGlassSurface(
-                    variant: LiquidGlassVariant.subtle,
+                    variant: LiquidGlassVariant.regular,
                     isCapsule: true,
                     width: 38,
                     height: 38,
                     padding: const EdgeInsets.all(2),
-                    enableBlur: false,
+                    enableBlur: NativeIOSGlass.isIOS,
                     showShadow: false,
                     onTap: mainController.toMinePage,
                     child: Center(

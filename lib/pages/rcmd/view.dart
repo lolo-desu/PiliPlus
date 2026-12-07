@@ -31,6 +31,7 @@ class _RcmdPageState extends State<RcmdPage>
   Widget build(BuildContext context) {
     super.build(context);
     final colorScheme = ColorScheme.of(context);
+    final topPad = MediaQuery.paddingOf(context).top;
     final child = refreshIndicator(
       key: controller.refreshKey,
       onRefresh: controller.onRefresh,
@@ -39,9 +40,9 @@ class _RcmdPageState extends State<RcmdPage>
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverPadding(
-            padding: const .fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               Style.safeSpace,
-              Style.cardSpace,
+              Style.cardSpace + topPad,
               Style.safeSpace,
               108,
             ),

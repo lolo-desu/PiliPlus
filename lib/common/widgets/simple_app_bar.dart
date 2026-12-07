@@ -10,6 +10,7 @@ class SimpleAppBar extends StatelessWidget {
     this.statusBarBrightness = .dark,
     this.statusBarIconBrightness = .light,
     this.backgroundColor = Colors.black,
+    this.background,
   });
 
   final double height;
@@ -17,6 +18,7 @@ class SimpleAppBar extends StatelessWidget {
   final Brightness statusBarBrightness;
   final Brightness statusBarIconBrightness;
   final Color backgroundColor;
+  final Widget? background;
 
   @override
   Widget build(BuildContext context) {
@@ -29,10 +31,16 @@ class SimpleAppBar extends StatelessWidget {
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: brightness.reverse,
       ),
-      child: ColoredBox(
-        color: backgroundColor,
-        child: SizedBox(height: height, width: .infinity),
-      ),
+      child: background != null
+          ? SizedBox(
+              height: height,
+              width: .infinity,
+              child: ClipRect(child: background),
+            )
+          : ColoredBox(
+              color: backgroundColor,
+              child: SizedBox(height: height, width: .infinity),
+            ),
     );
   }
 }
