@@ -506,64 +506,84 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     final scrollRatio = videoDetailController.scrollRatio.value;
                     final coverUrl = videoDetailController.cover.value;
                     final brightness = colorScheme.brightness;
+                    final isDark = brightness == Brightness.dark;
+                    final isIOSPortrait = NativeIOSGlass.isIOS && isPortrait;
                     final Brightness statusBarBrightness;
                     final Brightness statusBarIconBrightness;
-                    if (isPortrait && scrollRatio >= 0.5) {
+                    if (isIOSPortrait) {
+                      statusBarBrightness = brightness;
+                      statusBarIconBrightness = brightness.reverse;
+                    } else if (isPortrait && scrollRatio >= 0.5) {
                       statusBarBrightness = brightness;
                       statusBarIconBrightness = brightness.reverse;
                     } else {
                       statusBarBrightness = .dark;
                       statusBarIconBrightness = .light;
                     }
+                    final barHeight = isIOSPortrait
+                        ? padding.top + 48.0
+                        : padding.top;
                     Widget? statusBackground;
                     if (isPortrait) {
+                      final Widget ambientBackdrop;
                       if (scrollRatio >= 0.99) {
-                        statusBackground = ColoredBox(
+                        ambientBackdrop = ColoredBox(
                           color: colorScheme.surface,
                         );
                       } else {
-                        statusBackground = Stack(
+                        ambientBackdrop = Stack(
                           fit: StackFit.expand,
                           children: [
-                            if (coverUrl.isNotEmpty && padding.top > 0)
+                            if (coverUrl.isNotEmpty && barHeight > 0)
                               ImageFiltered(
                                 imageFilter: ImageFilter.blur(
-                                  sigmaX: 28,
-                                  sigmaY: 28,
+                                  sigmaX: 46,
+                                  sigmaY: 46,
                                   tileMode: TileMode.mirror,
                                 ),
                                 child: NetworkImgLayer(
                                   src: coverUrl,
                                   width: maxWidth,
-                                  height: padding.top,
+                                  height: barHeight,
                                   borderRadius: BorderRadius.zero,
                                   fadeInDuration: Duration.zero,
                                   fadeOutDuration: Duration.zero,
                                 ),
                               )
                             else
-                              const DecoratedBox(
+                              DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     begin: Alignment.topCenter,
                                     end: Alignment.bottomCenter,
-                                    colors: [
-                                      Color(0xFF222226),
-                                      Color(0xFF0E0E10),
-                                    ],
+                                    colors: isDark
+                                        ? const [
+                                            Color(0xFF242428),
+                                            Color(0xFF0E0E10),
+                                          ]
+                                        : const [
+                                            Color(0xFFE8ECF2),
+                                            Color(0xFFF2F2F7),
+                                          ],
                                   ),
                                 ),
                               ),
-                            const DecoratedBox(
+                            DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
-                                  colors: [
-                                    Color(0xA6000000),
-                                    Color(0x52000000),
-                                    Color(0x1A000000),
-                                  ],
+                                  colors: isDark
+                                      ? const [
+                                          Color(0x5A000000),
+                                          Color(0x36000000),
+                                          Color(0x14000000),
+                                        ]
+                                      : const [
+                                          Color(0x70F2F2F7),
+                                          Color(0x4CF2F2F7),
+                                          Color(0x22F2F2F7),
+                                        ],
                                 ),
                               ),
                             ),
@@ -576,10 +596,29 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           ],
                         );
                       }
+                      if (isIOSPortrait) {
+                        statusBackground = Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ambientBackdrop,
+                            Positioned(
+                              left: 14,
+                              right: 14,
+                              top: padding.top + 4,
+                              height: 40,
+                              child: _buildMiniBiliTopNavRow(scrollRatio),
+                            ),
+                          ],
+                        );
+                      } else {
+                        statusBackground = ambientBackdrop;
+                      }
                     }
                     return SimpleAppBar(
-                      height: padding.top,
-                      backgroundColor: Colors.black,
+                      height: barHeight,
+                      backgroundColor: isDark
+                          ? Colors.black
+                          : colorScheme.surface,
                       background: statusBackground,
                       brightness: brightness,
                       statusBarBrightness: statusBarBrightness,
@@ -594,6 +633,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             controller: videoDetailController.scrollCtr,
             scrollBehavior: const NoOverscrollIndicator(),
             pinnedHeaderSliverHeightBuilder: () {
+              final collapsedExtent = NativeIOSGlass.isIOS && isPortrait
+                  ? 0.0
+                  : kToolbarHeight;
               double pinnedHeight = this.isFullScreen || !isPortrait
                   ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
                   : videoDetailController.isExpanding ||
@@ -602,7 +644,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   : videoDetailController.isCollapsing ||
                         (plPlayerController?.playerStatus.isPlaying ?? false)
                   ? videoDetailController.minVideoHeight
-                  : kToolbarHeight;
+                  : collapsedExtent;
               if (videoDetailController.isExpanding &&
                   videoDetailController.animationController.value == 1) {
                 videoDetailController.isExpanding = false;
@@ -628,7 +670,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   : videoDetailController.videoHeight;
               return [
                 VideoHeader(
-                  minExtent: kToolbarHeight,
+                  minExtent: NativeIOSGlass.isIOS && isPortrait
+                      ? 0.0
+                      : kToolbarHeight,
                   maxExtent: height,
                   minVideoHeight: videoDetailController.minVideoHeight,
                   onScrollRatioChanged: videoDetailController.scrollRatio.call,
@@ -672,7 +716,189 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
   }
 
+  Widget _buildMiniBiliTopNavRow(double scrollRatio) {
+    final ctr = videoDetailController.plPlayerController;
+    final playStat = videoDetailController.playedTime == null
+        ? '立即播放'
+        : (plPlayerController?.isCompleted == true ? '重新播放' : '继续播放');
+    final playAlpha = ((scrollRatio - 0.35) / 0.45).clamp(0.0, 1.0);
+    final entries = <(NativeIOSMenuItem, VoidCallback)>[
+      (
+        const NativeIOSMenuItem(title: '发弹幕', symbol: 'bubble.left'),
+        videoDetailController.showShootDanmakuSheet,
+      ),
+      if (videoDetailController.playedTime != null)
+        (
+          const NativeIOSMenuItem(title: '播放器设置', symbol: 'slider.horizontal.3'),
+          () => (videoDetailController.headerCtrKey.currentState
+                  as HeaderControlState?)
+              ?.showSettingSheet(),
+        ),
+      (
+        const NativeIOSMenuItem(title: '稍后再看', symbol: 'clock'),
+        introController.viewLater,
+      ),
+      if (videoDetailController.epId == null)
+        (
+          const NativeIOSMenuItem(title: '查看笔记', symbol: 'note.text'),
+          () => videoDetailController.showNoteList(context),
+        ),
+      if (!videoDetailController.isFileSource)
+        (
+          const NativeIOSMenuItem(title: '缓存视频', symbol: 'arrow.down.circle'),
+          () => videoDetailController.onDownload(context),
+        ),
+      if (videoDetailController.cover.value.isNotEmpty)
+        (
+          const NativeIOSMenuItem(title: '保存封面', symbol: 'photo'),
+          () => ImageUtils.downloadImg([videoDetailController.cover.value]),
+        ),
+      if (!videoDetailController.isFileSource && videoDetailController.isUgc)
+        (
+          const NativeIOSMenuItem(title: '听音频', symbol: 'headphones'),
+          videoDetailController.toAudioPage,
+        ),
+      (
+        const NativeIOSMenuItem(title: '返回主页', symbol: 'house'),
+        ctr.onCloseAll,
+      ),
+      (
+        const NativeIOSMenuItem(
+          title: '举报',
+          symbol: 'exclamationmark.bubble',
+          destructive: true,
+        ),
+        () {
+          if (!Accounts.main.isLogin) {
+            SmartDialog.showToast('账号未登录');
+          } else {
+            PageUtils.reportVideo(videoDetailController.aid);
+          }
+        },
+      ),
+    ];
+
+    return Row(
+      children: [
+        NativeIOSGlassButton(
+          symbol: 'chevron.left',
+          size: 40,
+          symbolSize: 17,
+          style: NativeIOSButtonStyle.glass,
+          onPressed: Get.back,
+          fallback: IconButton(
+            tooltip: '返回',
+            onPressed: Get.back,
+            icon: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 18,
+              color: colorScheme.onSurface,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: playAlpha > 0.02
+                ? Opacity(
+                    opacity: playAlpha,
+                    child: LiquidGlassPill(
+                      variant: LiquidGlassVariant.regular,
+                      enableBlur: true,
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      onTap: () {
+                        if (!videoDetailController.isFileSource &&
+                            videoDetailController.isQuerying) {
+                          return;
+                        }
+                        if (videoDetailController.autoPlay) {
+                          continuePlay();
+                        } else {
+                          handlePlay();
+                        }
+                      },
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.play_arrow_rounded,
+                            size: 18,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            playStat,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+        Obx(() {
+          final enableShowDanmaku = ctr.enableShowDanmaku.value;
+          void toggleDanmaku() {
+            final newVal = !enableShowDanmaku;
+            ctr.enableShowDanmaku.value = newVal;
+            if (!ctr.tempPlayerConf) {
+              GStorage.setting.put(SettingBoxKey.enableShowDanmaku, newVal);
+            }
+          }
+
+          return NativeIOSGlassButton(
+            symbol: enableShowDanmaku
+                ? 'captions.bubble.fill'
+                : 'captions.bubble',
+            size: 40,
+            symbolSize: 16,
+            style: NativeIOSButtonStyle.glass,
+            foregroundColor: enableShowDanmaku
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant,
+            onPressed: toggleDanmaku,
+            fallback: IconButton(
+              onPressed: toggleDanmaku,
+              icon: Icon(
+                enableShowDanmaku ? CustomIcons.dm_on : CustomIcons.dm_off,
+                size: 20,
+                color: enableShowDanmaku
+                    ? colorScheme.primary
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          );
+        }),
+        const SizedBox(width: 8),
+        NativeIOSGlassButton(
+          symbol: 'ellipsis',
+          size: 40,
+          symbolSize: 16,
+          style: NativeIOSButtonStyle.glass,
+          menuItems: [for (final e in entries) e.$1],
+          onMenuSelected: (idx) {
+            if (idx >= 0 && idx < entries.length) {
+              entries[idx].$2();
+            }
+          },
+          fallback: _moreBtn(colorScheme.onSurface),
+        ),
+      ],
+    );
+  }
+
   Widget _buildOverlayToolBar(double scrollRatio) {
+    if (NativeIOSGlass.isIOS && isPortrait) {
+      return Opacity(
+        opacity: scrollRatio,
+        child: ColoredBox(color: colorScheme.surface),
+      );
+    }
     final IconData icon;
     final String playStat;
     if (videoDetailController.playedTime == null) {
@@ -1166,86 +1392,88 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (!videoDetailController.autoPlay) {
       return Stack(
         children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: kToolbarHeight,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Row(
-                children: [
-                  NativeIOSGlassButton(
-                    symbol: 'chevron.left',
-                    size: 36,
-                    symbolSize: 16,
-                    style: NativeIOSButtonStyle.clear,
-                    foregroundColor: Colors.white,
-                    onPressed: Get.back,
-                    fallback: SizedBox(
-                      width: 42,
-                      height: 34,
-                      child: IconButton(
-                        tooltip: '返回',
-                        icon: const Icon(
-                          FontAwesomeIcons.arrowLeft,
-                          size: 15,
-                          color: Colors.white,
-                          shadows: [
-                            Shadow(
-                              blurRadius: 1.5,
-                              color: Colors.black,
-                            ),
-                          ],
+          if (!(NativeIOSGlass.isIOS && isPortrait && !isFullScreen))
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: kToolbarHeight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
+                  children: [
+                    NativeIOSGlassButton(
+                      symbol: 'chevron.left',
+                      size: 36,
+                      symbolSize: 16,
+                      style: NativeIOSButtonStyle.clear,
+                      foregroundColor: Colors.white,
+                      onPressed: Get.back,
+                      fallback: SizedBox(
+                        width: 42,
+                        height: 34,
+                        child: IconButton(
+                          tooltip: '返回',
+                          icon: const Icon(
+                            FontAwesomeIcons.arrowLeft,
+                            size: 15,
+                            color: Colors.white,
+                            shadows: [
+                              Shadow(
+                                blurRadius: 1.5,
+                                color: Colors.black,
+                              ),
+                            ],
+                          ),
+                          onPressed: Get.back,
                         ),
-                        onPressed: Get.back,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  NativeIOSGlassButton(
-                    symbol: 'house.fill',
-                    size: 36,
-                    symbolSize: 15,
-                    style: NativeIOSButtonStyle.clear,
-                    foregroundColor: Colors.white,
-                    onPressed:
-                        videoDetailController.plPlayerController.onCloseAll,
-                    fallback: SizedBox(
-                      width: 42,
-                      height: 34,
-                      child: IconButton(
-                        tooltip: '返回主页',
-                        icon: const Icon(
-                          FontAwesomeIcons.house,
-                          size: 15,
-                          color: Colors.white,
-                          shadows: [
-                            Shadow(
-                              blurRadius: 1.5,
-                              color: Colors.black,
-                            ),
-                          ],
+                    const SizedBox(width: 8),
+                    NativeIOSGlassButton(
+                      symbol: 'house.fill',
+                      size: 36,
+                      symbolSize: 15,
+                      style: NativeIOSButtonStyle.clear,
+                      foregroundColor: Colors.white,
+                      onPressed:
+                          videoDetailController.plPlayerController.onCloseAll,
+                      fallback: SizedBox(
+                        width: 42,
+                        height: 34,
+                        child: IconButton(
+                          tooltip: '返回主页',
+                          icon: const Icon(
+                            FontAwesomeIcons.house,
+                            size: 15,
+                            color: Colors.white,
+                            shadows: [
+                              Shadow(
+                                blurRadius: 1.5,
+                                color: Colors.black,
+                              ),
+                            ],
+                          ),
+                          onPressed: videoDetailController
+                              .plPlayerController
+                              .onCloseAll,
                         ),
-                        onPressed:
-                            videoDetailController.plPlayerController.onCloseAll,
                       ),
                     ),
-                  ),
-                  const Spacer(),
-                  _moreBtn(
-                    Colors.white,
-                    shadows: const [
-                      Shadow(
-                        blurRadius: 1.5,
-                        color: Colors.black,
-                      ),
-                    ],
-                  ),
-                ],
+                    const Spacer(),
+                    _moreBtn(
+                      Colors.white,
+                      shadows: const [
+                        Shadow(
+                          blurRadius: 1.5,
+                          color: Colors.black,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           Positioned(
             right: 12,
             top: height - 70,
@@ -1467,7 +1695,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               !fullScreen &&
               !videoDetailController.plPlayerController.isPipMode &&
               !locked,
-          topPullBand: padding.top + 96,
+          topPullBand: padding.top + 48.0 + videoDetailController.minVideoHeight,
           onDismiss: Get.back,
           child: pageBody,
         );
@@ -1484,7 +1712,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }) {
     final tabs = [
       if (showIntro)
-        videoDetailController.isFileSource ? '离线视频' : introText ?? '简介',
+        videoDetailController.isFileSource
+            ? '离线视频'
+            : introText ?? (NativeIOSGlass.isIOS ? '详情' : '简介'),
       if (videoDetailController.showReply) '评论',
       if (_shouldShowSeasonPanel) '播放列表',
     ];
@@ -1507,6 +1737,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       String text = tabs[value];
       if (videoDetailController.isFileSource ||
           text == '简介' ||
+          text == '详情' ||
           text == '相关视频') {
         videoDetailController.introScrollCtr?.animToTop();
       } else if (text.startsWith('评论')) {
@@ -1578,6 +1809,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           fallback: flutterTabBar,
         );
       });
+    }
+
+    if (NativeIOSGlass.isIOS && isPortrait && tabs.isNotEmpty) {
+      // MiniBili full-width native UISegmentedControl directly beneath the video
+      return SizedBox(
+        height: 48,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: tabBar(),
+        ),
+      );
     }
 
     return SizedBox(

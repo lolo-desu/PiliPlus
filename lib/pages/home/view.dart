@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
 import 'package:PiliPlus/common/widgets/glass/glass.dart';
@@ -86,6 +88,10 @@ class _HomePageState extends CommonPageState<HomePage>
       final mq = MediaQuery.of(context);
       final statusTop = mq.viewPadding.top;
       final topOverlayHeight = statusTop + 56.0;
+      final naturalStripWidth = tabLabels.fold<double>(
+        24.0,
+        (sum, label) => sum + label.length * 16.0 + 28.0,
+      );
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -100,23 +106,46 @@ class _HomePageState extends CommonPageState<HomePage>
               ),
             ),
           ),
-          // Soft top-edge scrollEdgeEffect fade behind status bar & floating bar
+          // Apple iOS 26 / MiniBili progressive blurred scrollEdgeEffect behind
+          // Dynamic Island & floating category capsule (blurred depth, not flat fog)
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            height: topOverlayHeight + 14,
+            height: statusTop + 16,
+            child: IgnorePointer(
+              child: ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          glass.canvasColor.withValues(alpha: 0.56),
+                          glass.canvasColor.withValues(alpha: 0.16),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: statusTop + 16,
+            left: 0,
+            right: 0,
+            height: 46,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.45, 0.78, 1.0],
                     colors: [
-                      glass.canvasColor.withValues(alpha: 0.92),
-                      glass.canvasColor.withValues(alpha: 0.68),
-                      glass.canvasColor.withValues(alpha: 0.24),
+                      glass.canvasColor.withValues(alpha: 0.16),
                       glass.canvasColor.withValues(alpha: 0.0),
                     ],
                   ),
@@ -132,17 +161,27 @@ class _HomePageState extends CommonPageState<HomePage>
               children: [
                 if (_homeController.tabs.length > 1)
                   Expanded(
-                    child: NativeIOSGlassTabStrip(
-                      labels: tabLabels,
-                      controller: _homeController.tabController,
-                      height: 42,
-                      onTap: (_) {
-                        feedBack();
-                        if (!_homeController.tabController.indexIsChanging) {
-                          _homeController.animateToTop();
-                        }
-                      },
-                      fallback: const SizedBox.shrink(),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: naturalStripWidth,
+                        ),
+                        child: NativeIOSGlassTabStrip(
+                          labels: tabLabels,
+                          controller: _homeController.tabController,
+                          height: 44,
+                          onTap: (_) {
+                            feedBack();
+                            if (!_homeController
+                                .tabController
+                                .indexIsChanging) {
+                              _homeController.animateToTop();
+                            }
+                          },
+                          fallback: const SizedBox.shrink(),
+                        ),
+                      ),
                     ),
                   )
                 else

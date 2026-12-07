@@ -1710,42 +1710,47 @@ class HeaderControlState extends State<HeaderControl>
         mainAxisSize: .min,
         children: [
           PlayerBar(
-            left: Row(
-              mainAxisSize: .min,
-              children: [
-                SizedBox(
-                  width: btnWidth,
-                  height: btnHeight,
-                  child: IconButton(
-                    tooltip: '返回',
-                    style: btnStyle,
-                    icon: const Icon(
-                      FontAwesomeIcons.arrowLeft,
-                      size: 15,
-                      color: Colors.white,
-                    ),
-                    onPressed: () =>
-                        plPlayerController.onPopInvokedWithResult(false, null),
-                  ),
-                ),
-                if (!plPlayerController.isDesktopPip &&
-                    (!isFullScreen || !isPortrait))
-                  SizedBox(
-                    width: btnWidth,
-                    height: btnHeight,
-                    child: IconButton(
-                      tooltip: '返回主页',
-                      style: btnStyle,
-                      icon: const Icon(
-                        FontAwesomeIcons.house,
-                        size: 15,
-                        color: Colors.white,
+            left: (NativeIOSGlass.isIOS && isPortrait && !isFullScreen)
+                ? const SizedBox.shrink()
+                : Row(
+                    mainAxisSize: .min,
+                    children: [
+                      SizedBox(
+                        width: btnWidth,
+                        height: btnHeight,
+                        child: IconButton(
+                          tooltip: '返回',
+                          style: btnStyle,
+                          icon: const Icon(
+                            FontAwesomeIcons.arrowLeft,
+                            size: 15,
+                            color: Colors.white,
+                          ),
+                          onPressed: () =>
+                              plPlayerController.onPopInvokedWithResult(
+                                false,
+                                null,
+                              ),
+                        ),
                       ),
-                      onPressed: plPlayerController.onCloseAll,
-                    ),
+                      if (!plPlayerController.isDesktopPip &&
+                          (!isFullScreen || !isPortrait))
+                        SizedBox(
+                          width: btnWidth,
+                          height: btnHeight,
+                          child: IconButton(
+                            tooltip: '返回主页',
+                            style: btnStyle,
+                            icon: const Icon(
+                              FontAwesomeIcons.house,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                            onPressed: plPlayerController.onCloseAll,
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
             right: Row(
               mainAxisSize: .min,
               children: [

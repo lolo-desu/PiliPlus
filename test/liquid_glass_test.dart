@@ -241,9 +241,9 @@ void main() {
         expect(disposeCount, equals(0));
         expect(receivedArgs, equals({'heroTag': 'test_tag'}));
 
-        // Partial left-edge drag then cancel should NEVER remount child
+        // Partial left-edge 2D drag then cancel should NEVER remount child
         final gesture = await tester.startGesture(const Offset(10, 300));
-        await gesture.moveBy(const Offset(50, 0));
+        await gesture.moveBy(const Offset(42, 16));
         await tester.pump();
         await gesture.up();
         await tester.pumpAndSettle();
@@ -251,6 +251,17 @@ void main() {
         expect(find.text('Video Mounted'), findsOneWidget);
         expect(initCount, equals(1));
         expect(disposeCount, equals(0));
+
+        // Full left-edge 2D drag past threshold seamlessly pops back to home
+        final dismissGesture = await tester.startGesture(const Offset(10, 300));
+        await dismissGesture.moveBy(const Offset(140, 30));
+        await tester.pump();
+        await dismissGesture.up();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Video Mounted'), findsNothing);
+        expect(find.text('Open Video'), findsOneWidget);
+        expect(disposeCount, equals(1));
       },
     );
   });

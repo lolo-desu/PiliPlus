@@ -769,8 +769,8 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
     contentHolder.addSubview(buttonsStack)
 
     underlineView.isUserInteractionEnabled = false
-    underlineView.layer.cornerRadius = 1.25
-    contentHolder.addSubview(underlineView)
+    underlineView.layer.cornerCurve = .continuous
+    contentHolder.insertSubview(underlineView, belowSubview: buttonsStack)
 
     NSLayoutConstraint.activate([
       outerGlassView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -900,7 +900,9 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
       outerGlassView.layer.cornerCurve = .continuous
       outerGlassView.layer.cornerRadius = 21
     }
-    underlineView.backgroundColor = accentColor
+    underlineView.backgroundColor = isDark
+      ? UIColor.white.withAlphaComponent(0.14)
+      : UIColor.black.withAlphaComponent(0.075)
   }
 
   private func rebuildButtons() {
@@ -910,7 +912,7 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
     for (idx, text) in labels.enumerated() {
       let btn = UIButton(type: .system)
       var cfg = UIButton.Configuration.plain()
-      cfg.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 11, bottom: 8, trailing: 11)
+      cfg.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 13, bottom: 7, trailing: 13)
       cfg.title = text
       btn.configuration = cfg
       btn.tag = idx
@@ -925,13 +927,14 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
   }
 
   private func updateButtonStyles() {
+    let activeColor = isDark ? UIColor.white : accentColor
     let inactive = isDark
-      ? UIColor.white.withAlphaComponent(0.84)
-      : UIColor.label.withAlphaComponent(0.82)
+      ? UIColor.white.withAlphaComponent(0.76)
+      : UIColor.label.withAlphaComponent(0.76)
     for (idx, btn) in buttons.enumerated() {
       let active = idx == selectedIndex
       var cfg = btn.configuration ?? UIButton.Configuration.plain()
-      cfg.baseForegroundColor = active ? accentColor : inactive
+      cfg.baseForegroundColor = active ? activeColor : inactive
       var attr = AttributedString(labels[idx])
       attr.font = .systemFont(ofSize: 15.0, weight: active ? .semibold : .medium)
       cfg.attributedTitle = attr
@@ -945,16 +948,17 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
     let btnFrame = btn.convert(btn.bounds, to: contentHolder)
     guard btnFrame.width > 1, btnFrame.height > 1 else { return }
 
-    let barW = max(btnFrame.width - 22.0, 18.0)
+    let pillH = max(contentHolder.bounds.height - 8.0, 28.0)
     let target = CGRect(
-      x: btnFrame.midX - barW / 2.0,
-      y: btnFrame.maxY - 6.0,
-      width: barW,
-      height: 2.5
+      x: btnFrame.minX + 1.0,
+      y: (contentHolder.bounds.height - pillH) / 2.0,
+      width: max(btnFrame.width - 2.0, 36.0),
+      height: pillH
     )
 
     let updates = {
       self.underlineView.frame = target
+      self.underlineView.layer.cornerRadius = pillH / 2.0
     }
     if animated {
       UIView.animate(

@@ -55,7 +55,7 @@ jobs:
         run: flutter test --no-pub test/liquid_glass_test.dart
 
       - name: Build iOS Simulator App (Xcode 26)
-        run: flutter build ios --simulator --debug --dart-define-from-file=pili_release.json --no-pub
+        run: flutter build ios --simulator --debug --dart-define-from-file=pili_release.json --dart-define=SIM_SMOKE_OPEN_VIDEO=true --no-pub
 
       - name: Boot iOS Simulator, Launch & Capture Screenshots
         run: |
@@ -83,11 +83,11 @@ jobs:
 
           xcrun simctl install "$DEVICE_UDID" "$APP_PATH"
 
-          # Capture Light Mode Home + open VideoDetailPageV via bilibili:// deep link
+          # Capture Light Mode Home (at 8s) + VideoDetailPageV (auto-opened at 12s)
           xcrun simctl ui "$DEVICE_UDID" appearance light
           PID=$(xcrun simctl launch "$DEVICE_UDID" "$BUNDLE_ID" | awk '{print $2}')
           echo "Launched PID: $PID"
-          sleep 12
+          sleep 8
 
           # Verify app did not crash
           if ! xcrun simctl spawn "$DEVICE_UDID" launchctl list | grep -q "$BUNDLE_ID"; then
@@ -97,9 +97,8 @@ jobs:
           fi
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_light.png
 
-          # Open a real video detail page through PageUtils.toVideoPage -> LiquidGlassZoomPageRoute
-          xcrun simctl openurl "$DEVICE_UDID" "bilibili://video/BV1GJ411x7h7?cid=137649199"
-          sleep 8
+          # Wait for SIM_SMOKE_OPEN_VIDEO to push VideoDetailPageV via LiquidGlassZoomPageRoute
+          sleep 10
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_video_light.png
 
           # Switch to Dark Mode, relaunch so Flutter picks up dark appearance cleanly, and capture Home + Video
@@ -107,11 +106,10 @@ jobs:
           xcrun simctl ui "$DEVICE_UDID" appearance dark
           sleep 2
           xcrun simctl launch "$DEVICE_UDID" "$BUNDLE_ID"
-          sleep 14
+          sleep 8
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_dark.png
 
-          xcrun simctl openurl "$DEVICE_UDID" "bilibili://video/BV1GJ411x7h7?cid=137649199"
-          sleep 8
+          sleep 10
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_video_dark.png
 
           # Check Simulator logs for any Flutter widget/build exceptions (e.g. StackOverflowError / Obx)

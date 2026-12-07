@@ -1,10 +1,16 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
 import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:flutter/gestures.dart'
-    show HorizontalDragGestureRecognizer, VerticalDragGestureRecognizer;
+    show
+        DragEndDetails,
+        DragStartDetails,
+        DragUpdateDetails,
+        PanGestureRecognizer,
+        VerticalDragGestureRecognizer;
 import 'package:get/get.dart' show GetPageRoute;
 import 'package:material_ui/material_ui.dart';
 
@@ -440,65 +446,184 @@ Future<void> showLiquidGlassContextMenu({
   pendingAction?.call();
 }
 
-/// Tracks the screen-relative origin alignment of the last tapped video card
-/// so [LiquidGlassZoomPageRoute] expands directly out of that card (App Store /
-/// MiniBili iOS 26 zoom transition) and collapses back toward it on dismiss.
+/// Tracks the exact global [Rect] of the last tapped video card so
+/// [LiquidGlassZoomPageRoute] morphs directly out of that card's pixel bounds
+/// (Apple iOS 26 App Store / MiniBili `UIViewController.Transition.zoom`) and
+/// flies seamlessly back into it on dismiss.
 abstract final class LiquidGlassZoomOrigin {
-  static Alignment? _pendingAlignment;
+  static Rect? _pendingRect;
   static DateTime? _capturedAt;
 
   static void setFromContext(BuildContext context) {
     final renderObj = context.findRenderObject();
     if (renderObj is! RenderBox || !renderObj.hasSize) return;
-    final screenSize = MediaQuery.sizeOf(context);
-    if (screenSize.width <= 0 || screenSize.height <= 0) return;
-    final center = renderObj.localToGlobal(
-      Offset(renderObj.size.width / 2, renderObj.size.height / 2),
-    );
-    final ax = ((center.dx / screenSize.width) * 2.0 - 1.0).clamp(-0.9, 0.9);
-    final ay = ((center.dy / screenSize.height) * 2.0 - 1.0).clamp(-0.9, 0.9);
-    _pendingAlignment = Alignment(ax, ay);
+    final topLeft = renderObj.localToGlobal(Offset.zero);
+    if (!topLeft.dx.isFinite || !topLeft.dy.isFinite) return;
+    final rect = topLeft & renderObj.size;
+    if (rect.width <= 4 || rect.height <= 4) return;
+    _pendingRect = rect;
     _capturedAt = DateTime.now();
   }
 
-  static Alignment consumeAlignment() {
-    final a = _pendingAlignment;
+  static Rect? consumeRect() {
+    final r = _pendingRect;
     final t = _capturedAt;
-    _pendingAlignment = null;
+    _pendingRect = null;
     _capturedAt = null;
-    if (a != null &&
+    if (r != null &&
         t != null &&
         DateTime.now().difference(t).inMilliseconds < 1500) {
-      return a;
+      return r;
     }
-    return Alignment.center;
+    return null;
   }
 }
 
-/// Apple iOS 26 App Store / MiniBili-style zoom-expand route extending
-/// [GetPageRoute] so GetX `Get.arguments`, `RouterReportManager`,
-/// `LocalHistoryEntry`, and `RouteAware` all behave 100% identically to
-/// `Get.toNamed`, while keeping widget tree identity constant across the entire
-/// transition (never unmounting or remounting the page child).
+/// Apple iOS 26 App Store / MiniBili-style matched-Rect zoom route extending
+/// [GetPageRoute] with route-driven free-2D interactive zoom dismiss.
+///
+/// - Open: morphs with critically-damped iOS spring curve from the exact tapped
+///   card's [Rect] (16pt rounded) to full screen while subtly scaling the
+///   underlying Home page (`1.0 -> 0.94`).
+/// - Interactive dismiss: directly drives this route's [AnimationController]
+///   and live 2D [_dragOffset], so releasing past threshold pops continuously
+///   from the finger's exact frame straight back into the source card with
+///   **zero** snap-back jump.
 class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   LiquidGlassZoomPageRoute({
     required super.page,
     super.settings,
     super.routeName,
-    Alignment? originAlignment,
-  }) : _originAlignment =
-           originAlignment ?? LiquidGlassZoomOrigin.consumeAlignment();
+    Rect? originRect,
+  }) : _originRect = originRect ?? LiquidGlassZoomOrigin.consumeRect();
 
-  final Alignment _originAlignment;
+  final Rect? _originRect;
+  final ValueNotifier<Offset> _dragOffset = ValueNotifier<Offset>(Offset.zero);
+
+  bool _interactiveDismissing = false;
+  Offset _releaseOffset = Offset.zero;
+  double _releaseProgress = 1.0;
 
   @override
   bool get opaque => false;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 340);
+  Duration get transitionDuration => const Duration(milliseconds: 380);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 260);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 300);
+
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      (
+        BuildContext context,
+        Animation<double> animation,
+        Animation<double> secondaryAnimation,
+        bool allowSnapshotting,
+        Widget? child,
+      ) {
+        if (child == null) return null;
+        return AnimatedBuilder(
+          animation: secondaryAnimation,
+          builder: (context, child) {
+            final t = Curves.easeOutCubic.transform(
+              secondaryAnimation.value.clamp(0.0, 1.0),
+            );
+            final scale = 1.0 - 0.055 * t;
+            return Transform.scale(
+              scale: scale,
+              alignment: Alignment.center,
+              child: child,
+            );
+          },
+          child: child,
+        );
+      };
+
+  @override
+  void dispose() {
+    _dragOffset.dispose();
+    super.dispose();
+  }
+
+  /// Begins interactive 2D zoom-dismiss, taking direct control of this route's
+  /// transition [AnimationController].
+  bool startInteractiveDismiss() {
+    final nav = navigator;
+    final ctrl = controller;
+    if (nav == null || ctrl == null || !isCurrent || nav.userGestureInProgress) {
+      return false;
+    }
+    _interactiveDismissing = true;
+    _releaseProgress = 1.0;
+    _releaseOffset = Offset.zero;
+    _dragOffset.value = Offset.zero;
+    nav.didStartUserGesture();
+    return true;
+  }
+
+  /// Updates live 2D finger tracking during interactive zoom-dismiss.
+  void updateInteractiveDismiss(Offset totalDrag, Size screenSize) {
+    final ctrl = controller;
+    if (!_interactiveDismissing || ctrl == null) return;
+    final dist = totalDrag.distance;
+    final norm = (dist / (screenSize.shortestSide * 0.95)).clamp(0.0, 1.0);
+    // Shrink route progress smoothly down to ~0.58 while finger holds it
+    ctrl.value = (1.0 - norm * 0.42).clamp(0.58, 1.0);
+    // Gentle rubber-banded 2D offset following finger directly
+    _dragOffset.value = Offset(
+      totalDrag.dx * 0.58,
+      totalDrag.dy * 0.62,
+    );
+  }
+
+  /// Ends interactive 2D zoom-dismiss: either pops seamlessly from the current
+  /// shrunk frame back into [_originRect], or springs smoothly back to full
+  /// screen.
+  void endInteractiveDismiss({
+    required bool shouldDismiss,
+    required Offset totalDrag,
+  }) {
+    final nav = navigator;
+    final ctrl = controller;
+    if (!_interactiveDismissing || nav == null || ctrl == null) return;
+
+    _releaseProgress = ctrl.value.clamp(0.05, 1.0);
+    _releaseOffset = _dragOffset.value;
+    _interactiveDismissing = false;
+
+    if (shouldDismiss) {
+      NativeIOSGlass.hapticImpact('light');
+      nav
+        ..pop()
+        ..didStopUserGesture();
+    } else {
+      final startOff = _dragOffset.value;
+      final startVal = ctrl.value;
+      void syncBack() {
+        final denom = (1.0 - startVal).abs();
+        final frac = denom > 0.001
+            ? ((ctrl.value - startVal) / (1.0 - startVal)).clamp(0.0, 1.0)
+            : 1.0;
+        _dragOffset.value = Offset.lerp(startOff, Offset.zero, frac)!;
+      }
+
+      ctrl.addListener(syncBack);
+      ctrl
+          .animateTo(
+            1.0,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            ctrl.removeListener(syncBack);
+            _dragOffset.value = Offset.zero;
+            if (nav.userGestureInProgress) {
+              nav.didStopUserGesture();
+            }
+          });
+    }
+  }
 
   @override
   Widget buildTransitions(
@@ -507,33 +632,101 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    final screenSize = MediaQuery.sizeOf(context);
+    final screenRect = Offset.zero & screenSize;
+    final origin = _originRect ??
+        Rect.fromCenter(
+          center: screenRect.center,
+          width: screenSize.width * 0.46,
+          height: screenSize.height * 0.28,
+        );
+
     return AnimatedBuilder(
-      animation: animation,
+      animation: Listenable.merge([animation, _dragOffset]),
       builder: (context, child) {
         final raw = animation.value.clamp(0.0, 1.0);
-        final t = animation.status == AnimationStatus.reverse
-            ? Curves.easeInCubic.transform(raw)
-            : LiquidGlassMotion.fluidCurve.transform(raw);
-        final scale = 0.56 + 0.44 * t;
-        final radius = (1.0 - t) * 32.0;
-        final opacity = (t * 2.4).clamp(0.0, 1.0);
+        final Rect rect;
+        final double radius;
+        final double opacity;
+        final double scrimAlpha;
+
+        if (_interactiveDismissing) {
+          // 1) Interactive 2D drag in progress — direct 1:1 finger tracking
+          final shrink = (1.0 - raw).clamp(0.0, 1.0);
+          final dragScale = (1.0 - shrink * 0.44).clamp(0.72, 1.0);
+          rect = Rect.fromCenter(
+            center: screenRect.center + _dragOffset.value,
+            width: screenSize.width * dragScale,
+            height: screenSize.height * dragScale,
+          );
+          radius = (shrink * 95.0).clamp(0.0, 44.0);
+          opacity = 1.0;
+          scrimAlpha = 0.42 * raw;
+        } else if (animation.status == AnimationStatus.reverse) {
+          // 2) Reverse pop — seamlessly continues from released 2D frame into originRect
+          final denom = _releaseProgress > 0.05 ? _releaseProgress : 1.0;
+          final u = (raw / denom).clamp(0.0, 1.0);
+          final t = Curves.easeOutCubic.transform(u);
+
+          final startShrink = (1.0 - _releaseProgress).clamp(0.0, 1.0);
+          final startScale = (1.0 - startShrink * 0.44).clamp(0.72, 1.0);
+          final startRect = Rect.fromCenter(
+            center: screenRect.center + _releaseOffset,
+            width: screenSize.width * startScale,
+            height: screenSize.height * startScale,
+          );
+          final startRadius = (startShrink * 95.0).clamp(0.0, 44.0);
+
+          rect = Rect.lerp(origin, startRect, t)!;
+          radius = lerpDouble(18.0, startRadius, t)!;
+          opacity = (u * 2.6).clamp(0.0, 1.0);
+          scrimAlpha = 0.42 * raw;
+        } else if (raw >= 0.999) {
+          // 3) Settled at full screen
+          rect = screenRect;
+          radius = 0.0;
+          opacity = 1.0;
+          scrimAlpha = 0.42;
+        } else {
+          // 4) Forward open — authentic critically-damped iOS card-Rect morph
+          final t = const Cubic(0.18, 0.98, 0.24, 1.0).transform(raw);
+          rect = Rect.lerp(origin, screenRect, t)!;
+          radius = lerpDouble(18.0, 0.0, t)!;
+          opacity = (t * 2.8).clamp(0.0, 1.0);
+          scrimAlpha = 0.42 * t;
+        }
+
+        final scale = (rect.width / screenSize.width).clamp(0.35, 1.0);
+
+        // Single constant widget tree structure across ALL states so child
+        // (VideoDetailPageV / MediaKit player) is NEVER unmounted or remounted.
         return Stack(
           fit: StackFit.expand,
           children: [
             IgnorePointer(
               child: ColoredBox(
-                color: Colors.black.withValues(alpha: 0.36 * t),
+                color: Colors.black.withValues(alpha: scrimAlpha),
               ),
             ),
-            Opacity(
-              opacity: opacity,
-              child: Transform.scale(
-                alignment: _originAlignment,
-                scale: scale,
+            Positioned.fromRect(
+              rect: rect,
+              child: Opacity(
+                opacity: opacity,
                 child: ClipRRect(
                   borderRadius: BorderRadius.all(Radius.circular(radius)),
                   clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
-                  child: child,
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minWidth: screenSize.width,
+                    maxWidth: screenSize.width,
+                    minHeight: screenSize.height,
+                    maxHeight: screenSize.height,
+                    child: Transform.scale(
+                      scale: scale,
+                      alignment: Alignment.topCenter,
+                      child: child,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -545,18 +738,22 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   }
 }
 
-/// Interactive App Store-style 3-way zoom-dismiss wrapper:
-/// - Left edge swipe right
-/// - Right edge swipe left
-/// - Top center band pull down
+/// Interactive App Store / MiniBili 3-way free-2D zoom-dismiss gesture wrapper:
+/// - Left edge (`<= 44pt`) swipe right -> free 2D zoom dismiss
+/// - Right edge (`>= width - 44pt`) swipe left -> free 2D zoom dismiss
+/// - Top nav bar + video player area (`<= topPullBand`) pull down -> free 2D zoom dismiss
+///
+/// Directly drives the enclosing [LiquidGlassZoomPageRoute]'s transition
+/// controller so releasing seamlessly continues into the pop-to-card animation
+/// with zero jump.
 class LiquidGlassDismissiblePage extends StatefulWidget {
   const LiquidGlassDismissiblePage({
     super.key,
     required this.child,
     required this.onDismiss,
     this.enabled = true,
-    this.edgeWidth = 28.0,
-    this.topPullBand = 120.0,
+    this.edgeWidth = 44.0,
+    this.topPullBand = 320.0,
   });
 
   final Widget child;
@@ -572,51 +769,42 @@ class LiquidGlassDismissiblePage extends StatefulWidget {
 
 enum _DismissAxis { none, leftEdge, rightEdge, topDown }
 
-class _LiquidGlassDismissiblePageState extends State<LiquidGlassDismissiblePage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _resetController;
-  HorizontalDragGestureRecognizer? _hRecognizer;
-  VerticalDragGestureRecognizer? _vRecognizer;
+class _LiquidGlassDismissiblePageState
+    extends State<LiquidGlassDismissiblePage> {
+  PanGestureRecognizer? _edgePanRecognizer;
+  VerticalDragGestureRecognizer? _topVerticalRecognizer;
 
   _DismissAxis _axis = _DismissAxis.none;
-  double _progress = 0.0;
-  Offset _offset = Offset.zero;
-  double _startProgress = 0.0;
-  Offset _startOffset = Offset.zero;
-  double _screenWidth = 390.0;
-  double _screenHeight = 844.0;
+  bool _routeDriving = false;
+  Offset _totalDrag = Offset.zero;
+  Size _screenSize = const Size(390, 844);
+  LiquidGlassZoomPageRoute<dynamic>? _activeRoute;
 
   @override
   void initState() {
     super.initState();
-    _resetController =
-        AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 240),
-        )..addListener(() {
-          final t = Curves.easeOutCubic.transform(_resetController.value);
-          setState(() {
-            _progress = _startProgress * (1.0 - t);
-            _offset = Offset.lerp(_startOffset, Offset.zero, t)!;
-          });
-        });
-
-    _hRecognizer = HorizontalDragGestureRecognizer(debugOwner: this)
-      ..onUpdate = _onHorizontalUpdate
+    _edgePanRecognizer = PanGestureRecognizer(debugOwner: this)
+      ..onStart = _onPanStart
+      ..onUpdate = _onPanUpdate
       ..onEnd = _onDragEnd
       ..onCancel = _onDragCancel;
-    _vRecognizer = VerticalDragGestureRecognizer(debugOwner: this)
-      ..onUpdate = _onVerticalUpdate
+    _topVerticalRecognizer = VerticalDragGestureRecognizer(debugOwner: this)
+      ..onStart = _onTopStart
+      ..onUpdate = _onTopUpdate
       ..onEnd = _onDragEnd
       ..onCancel = _onDragCancel;
   }
 
   @override
   void dispose() {
-    _resetController.dispose();
-    _hRecognizer?.dispose();
-    _vRecognizer?.dispose();
+    _edgePanRecognizer?.dispose();
+    _topVerticalRecognizer?.dispose();
     super.dispose();
+  }
+
+  LiquidGlassZoomPageRoute<dynamic>? _findZoomRoute() {
+    final route = ModalRoute.of(context);
+    return route is LiquidGlassZoomPageRoute ? route : null;
   }
 
   void _onPointerDown(PointerDownEvent event) {
@@ -624,104 +812,130 @@ class _LiquidGlassDismissiblePageState extends State<LiquidGlassDismissiblePage>
     final pos = event.position;
     if (pos.dx <= widget.edgeWidth) {
       _axis = _DismissAxis.leftEdge;
-      _hRecognizer?.addPointer(event);
-    } else if (pos.dx >= _screenWidth - widget.edgeWidth) {
+      _edgePanRecognizer?.addPointer(event);
+    } else if (pos.dx >= _screenSize.width - widget.edgeWidth) {
       _axis = _DismissAxis.rightEdge;
-      _hRecognizer?.addPointer(event);
-    } else if (pos.dy <= widget.topPullBand &&
-        pos.dx >= _screenWidth * 0.22 &&
-        pos.dx <= _screenWidth * 0.78) {
+      _edgePanRecognizer?.addPointer(event);
+    } else if (pos.dy <= widget.topPullBand) {
       _axis = _DismissAxis.topDown;
-      _vRecognizer?.addPointer(event);
+      _topVerticalRecognizer?.addPointer(event);
     } else {
       _axis = _DismissAxis.none;
     }
   }
 
-  void _onHorizontalUpdate(DragUpdateDetails details) {
-    if (!widget.enabled) return;
-    final dx = details.primaryDelta ?? 0.0;
-    if (_axis == _DismissAxis.leftEdge) {
-      final nextX = math.max(0.0, _offset.dx + dx);
-      setState(() {
-        _offset = Offset(nextX * 0.45, 0);
-        _progress = (nextX / (_screenWidth * 0.65)).clamp(0.0, 1.0);
-      });
-    } else if (_axis == _DismissAxis.rightEdge) {
-      final nextX = math.min(0.0, _offset.dx + dx);
-      setState(() {
-        _offset = Offset(nextX * 0.45, 0);
-        _progress = (-nextX / (_screenWidth * 0.65)).clamp(0.0, 1.0);
-      });
+  void _beginRouteDrive() {
+    if (_routeDriving) return;
+    _activeRoute = _findZoomRoute();
+    if (_activeRoute != null) {
+      _routeDriving = _activeRoute!.startInteractiveDismiss();
     }
   }
 
-  void _onVerticalUpdate(DragUpdateDetails details) {
+  void _onPanStart(DragStartDetails details) {
+    _totalDrag = Offset.zero;
+  }
+
+  void _onPanUpdate(DragUpdateDetails details) {
+    if (!widget.enabled ||
+        (_axis != _DismissAxis.leftEdge && _axis != _DismissAxis.rightEdge)) {
+      return;
+    }
+    _totalDrag += details.delta;
+    final validDirection = _axis == _DismissAxis.leftEdge
+        ? _totalDrag.dx > 6
+        : _totalDrag.dx < -6;
+    if (!_routeDriving && validDirection) {
+      _beginRouteDrive();
+    }
+    if (_routeDriving) {
+      final clampedX = _axis == _DismissAxis.leftEdge
+          ? math.max(0.0, _totalDrag.dx)
+          : math.min(0.0, _totalDrag.dx);
+      _activeRoute?.updateInteractiveDismiss(
+        Offset(clampedX, _totalDrag.dy),
+        _screenSize,
+      );
+    }
+  }
+
+  void _onTopStart(DragStartDetails details) {
+    _totalDrag = Offset.zero;
+  }
+
+  void _onTopUpdate(DragUpdateDetails details) {
     if (!widget.enabled || _axis != _DismissAxis.topDown) return;
-    final dy = details.primaryDelta ?? 0.0;
-    final nextY = math.max(0.0, _offset.dy + dy);
-    setState(() {
-      _offset = Offset(0, nextY * 0.55);
-      _progress = (nextY / (_screenHeight * 0.35)).clamp(0.0, 1.0);
-    });
+    _totalDrag += details.delta;
+    if (!_routeDriving && _totalDrag.dy > 8) {
+      _beginRouteDrive();
+    }
+    if (_routeDriving) {
+      _activeRoute?.updateInteractiveDismiss(
+        Offset(_totalDrag.dx, math.max(0.0, _totalDrag.dy)),
+        _screenSize,
+      );
+    }
   }
 
   void _onDragEnd(DragEndDetails details) {
-    if (_axis == _DismissAxis.none) return;
-    final v = details.primaryVelocity ?? 0.0;
+    if (!_routeDriving) {
+      _axis = _DismissAxis.none;
+      _totalDrag = Offset.zero;
+      return;
+    }
+    final v = details.velocity.pixelsPerSecond;
+    final primaryDist = switch (_axis) {
+      _DismissAxis.leftEdge => math.max(0.0, _totalDrag.dx),
+      _DismissAxis.rightEdge => math.max(0.0, -_totalDrag.dx),
+      _DismissAxis.topDown => math.max(0.0, _totalDrag.dy),
+      _DismissAxis.none => 0.0,
+    };
     final flingDismiss = switch (_axis) {
-      _DismissAxis.leftEdge => v > 480,
-      _DismissAxis.rightEdge => v < -480,
-      _DismissAxis.topDown => v > 480,
+      _DismissAxis.leftEdge => v.dx > 360,
+      _DismissAxis.rightEdge => v.dx < -360,
+      _DismissAxis.topDown => v.dy > 360,
       _DismissAxis.none => false,
     };
+    final shouldDismiss =
+        primaryDist >= 88.0 || _totalDrag.distance >= 110.0 || flingDismiss;
+
+    final route = _activeRoute;
+    final drag = _totalDrag;
+    _routeDriving = false;
     _axis = _DismissAxis.none;
-    if (_progress >= 0.28 || flingDismiss) {
-      NativeIOSGlass.hapticImpact('light');
+    _totalDrag = Offset.zero;
+    _activeRoute = null;
+
+    if (route != null) {
+      route.endInteractiveDismiss(
+        shouldDismiss: shouldDismiss,
+        totalDrag: drag,
+      );
+    } else if (shouldDismiss) {
       widget.onDismiss();
-    } else {
-      _animateBack();
     }
   }
 
   void _onDragCancel() {
-    _axis = _DismissAxis.none;
-    if (_progress > 0) {
-      _animateBack();
+    if (_routeDriving && _activeRoute != null) {
+      _activeRoute!.endInteractiveDismiss(
+        shouldDismiss: false,
+        totalDrag: _totalDrag,
+      );
     }
-  }
-
-  void _animateBack() {
-    _startProgress = _progress;
-    _startOffset = _offset;
-    _resetController.forward(from: 0.0);
+    _routeDriving = false;
+    _axis = _DismissAxis.none;
+    _totalDrag = Offset.zero;
+    _activeRoute = null;
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    _screenWidth = size.width;
-    _screenHeight = size.height;
-
-    final scale = 1.0 - 0.16 * _progress;
-    final radius = 34.0 * _progress;
-
-    // Keep constant widget tree structure regardless of _progress so
-    // starting or ending an interactive dismiss NEVER unmounts widget.child.
+    _screenSize = MediaQuery.sizeOf(context);
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: _onPointerDown,
-      child: Transform.translate(
-        offset: _offset,
-        child: Transform.scale(
-          scale: scale,
-          child: ClipRRect(
-            borderRadius: BorderRadius.all(Radius.circular(radius)),
-            clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
-            child: widget.child,
-          ),
-        ),
-      ),
+      child: widget.child,
     );
   }
 }

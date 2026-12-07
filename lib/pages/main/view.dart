@@ -17,6 +17,7 @@ import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
+import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
@@ -54,6 +55,18 @@ class _MainAppState extends PopScopeState<MainApp>
     }
     if (!Platform.isMacOS) {
       PiliScheme.init();
+    }
+    if (const bool.fromEnvironment('SIM_SMOKE_OPEN_VIDEO')) {
+      Future<void>.delayed(const Duration(seconds: 11), () {
+        if (!mounted) return;
+        PageUtils.toVideoPage(
+          bvid: 'BV1GJ411x7h7',
+          cid: 137649199,
+          cover:
+              'https://i0.hdslb.com/bfs/archive/2270387105f7b44f72c3a447c185e962d50f36b1.jpg',
+          title: 'MiniBili iOS 26 Liquid Glass Verification',
+        );
+      });
     }
   }
 
