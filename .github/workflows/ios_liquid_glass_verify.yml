@@ -21,8 +21,8 @@ jobs:
   verify-ios-simulator:
     name: iOS 26 Simulator Interactive Video Verification
     if: ${{ github.event.inputs.skip_sim != 'true' }}
-    runs-on: macos-26-intel
-    timeout-minutes: 35
+    runs-on: macos-26
+    timeout-minutes: 55
     steps:
       - name: Select Xcode 26
         run: |
@@ -36,7 +36,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Setup flutter
         uses: subosito/flutter-action@v2
@@ -145,7 +145,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Setup flutter
         uses: subosito/flutter-action@v2
