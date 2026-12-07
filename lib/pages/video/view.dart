@@ -505,6 +505,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   () {
                     final scrollRatio = videoDetailController.scrollRatio.value;
                     final coverUrl = videoDetailController.cover.value;
+                    final videoReady = videoDetailController.videoState.value;
+                    final videoCtr = videoReady
+                        ? videoDetailController
+                              .plPlayerController
+                              .videoController
+                        : null;
                     final brightness = colorScheme.brightness;
                     final isDark = brightness == Brightness.dark;
                     final isIOSPortrait = NativeIOSGlass.isIOS && isPortrait;
@@ -531,27 +537,27 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           color: colorScheme.surface,
                         );
                       } else {
-                        ambientBackdrop = Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            if (coverUrl.isNotEmpty && barHeight > 0)
-                              ImageFiltered(
+                        final Widget staticFallback =
+                            (coverUrl.isNotEmpty && barHeight > 0)
+                            ? ImageFiltered(
                                 imageFilter: ImageFilter.blur(
-                                  sigmaX: 46,
-                                  sigmaY: 46,
-                                  tileMode: TileMode.mirror,
+                                  sigmaX: 30,
+                                  sigmaY: 30,
+                                  tileMode: TileMode.clamp,
                                 ),
-                                child: NetworkImgLayer(
-                                  src: coverUrl,
-                                  width: maxWidth,
-                                  height: barHeight,
-                                  borderRadius: BorderRadius.zero,
-                                  fadeInDuration: Duration.zero,
-                                  fadeOutDuration: Duration.zero,
+                                child: Transform.scale(
+                                  scale: 1.15,
+                                  child: NetworkImgLayer(
+                                    src: coverUrl,
+                                    width: maxWidth,
+                                    height: barHeight,
+                                    borderRadius: BorderRadius.zero,
+                                    fadeInDuration: Duration.zero,
+                                    fadeOutDuration: Duration.zero,
+                                  ),
                                 ),
                               )
-                            else
-                              DecoratedBox(
+                            : DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     begin: Alignment.topCenter,
@@ -567,7 +573,59 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                                           ],
                                   ),
                                 ),
-                              ),
+                              );
+
+                        final Widget liveAmbientSource =
+                            (isIOSPortrait &&
+                                videoCtr != null &&
+                                barHeight > 0)
+                            ? ValueListenableBuilder<int?>(
+                                valueListenable: videoCtr.id,
+                                builder: (context, textureId, fallback) {
+                                  if (textureId == null) return fallback!;
+                                  // Real-time GPU mirror of the playing video's top edge
+                                  // bleeding upward behind the status bar & glass orbs.
+                                  return ImageFiltered(
+                                    imageFilter: ImageFilter.blur(
+                                      sigmaX: 32,
+                                      sigmaY: 32,
+                                      tileMode: TileMode.clamp,
+                                    ),
+                                    child: Transform(
+                                      alignment: Alignment.center,
+                                      transform: Matrix4.diagonal3Values(
+                                        1.18,
+                                        -1.35,
+                                        1.0,
+                                      ),
+                                      child: SizedBox(
+                                        width: maxWidth,
+                                        height: barHeight,
+                                        child: FittedBox(
+                                          fit: BoxFit.cover,
+                                          alignment: Alignment.topCenter,
+                                          child: SizedBox(
+                                            width: maxWidth,
+                                            height: videoDetailController
+                                                .minVideoHeight,
+                                            child: Texture(
+                                              textureId: textureId,
+                                              filterQuality: FilterQuality.low,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: staticFallback,
+                              )
+                            : staticFallback;
+
+                        ambientBackdrop = Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            liveAmbientSource,
                             DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
@@ -575,14 +633,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                                   end: Alignment.bottomCenter,
                                   colors: isDark
                                       ? const [
-                                          Color(0x5A000000),
-                                          Color(0x36000000),
-                                          Color(0x14000000),
+                                          Color(0x52000000),
+                                          Color(0x2E000000),
+                                          Color(0x10000000),
                                         ]
                                       : const [
-                                          Color(0x70F2F2F7),
-                                          Color(0x4CF2F2F7),
-                                          Color(0x22F2F2F7),
+                                          Color(0x64F2F2F7),
+                                          Color(0x42F2F2F7),
+                                          Color(0x1CF2F2F7),
                                         ],
                                 ),
                               ),
@@ -727,12 +785,26 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         const NativeIOSMenuItem(title: '发弹幕', symbol: 'bubble.left'),
         videoDetailController.showShootDanmakuSheet,
       ),
-      if (videoDetailController.playedTime != null)
+      (
+        const NativeIOSMenuItem(title: '弹幕设置', symbol: 'captions.bubble'),
+        () => (videoDetailController.headerCtrKey.currentState
+                as HeaderControlState?)
+            ?.showSetDanmaku(),
+      ),
+      (
+        const NativeIOSMenuItem(title: '播放器设置', symbol: 'slider.horizontal.3'),
+        () => (videoDetailController.headerCtrKey.currentState
+                as HeaderControlState?)
+            ?.showSettingSheet(),
+      ),
+      (
+        const NativeIOSMenuItem(title: '画中画', symbol: 'pip.enter'),
+        ctr.enterPip,
+      ),
+      if (!videoDetailController.isFileSource)
         (
-          const NativeIOSMenuItem(title: '播放器设置', symbol: 'slider.horizontal.3'),
-          () => (videoDetailController.headerCtrKey.currentState
-                  as HeaderControlState?)
-              ?.showSettingSheet(),
+          const NativeIOSMenuItem(title: '投屏', symbol: 'airplayvideo'),
+          videoDetailController.onCast,
         ),
       (
         const NativeIOSMenuItem(title: '稍后再看', symbol: 'clock'),
@@ -1695,7 +1767,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               !fullScreen &&
               !videoDetailController.plPlayerController.isPipMode &&
               !locked,
-          topPullBand: padding.top + 48.0 + videoDetailController.minVideoHeight,
+          topPullBand: padding.top + 56.0,
           onDismiss: Get.back,
           child: pageBody,
         );
