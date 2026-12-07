@@ -50,7 +50,10 @@ class VideoCardH extends StatelessWidget {
           padding: const .fromLTRB(6, 6, 8, 6),
           onLongPress: onLongPress,
           onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-          onTap: onTap ?? () => pushVideoH(videoItem),
+          onTap: () {
+            LiquidGlassZoomOrigin.setFromContext(context);
+            (onTap ?? () => pushVideoH(videoItem))();
+          },
           child: Row(
             crossAxisAlignment: .start,
             children: [

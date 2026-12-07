@@ -92,7 +92,10 @@ class VideoCardV extends StatelessWidget {
       children: [
         LiquidGlassCard(
           borderRadius: const .all(.circular(16)),
-          onTap: onPushDetail,
+          onTap: () {
+            LiquidGlassZoomOrigin.setFromContext(context);
+            onPushDetail();
+          },
           onLongPress: onLongPress,
           onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
           child: Column(

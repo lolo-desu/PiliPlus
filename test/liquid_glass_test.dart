@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -184,5 +185,101 @@ void main() {
         expect(selected, equals(1));
       },
     );
+
+    testWidgets(
+      'LiquidGlassZoomPageRoute and LiquidGlassDismissiblePage preserve child State across zoom and drag',
+      (tester) async {
+        int initCount = 0;
+        int disposeCount = 0;
+        dynamic receivedArgs;
+
+        await tester.pumpWidget(
+          GetMaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      LiquidGlassZoomOrigin.setFromContext(context);
+                      Get.key.currentState!.push(
+                        LiquidGlassZoomPageRoute<void>(
+                          routeName: '/videoV',
+                          settings: const RouteSettings(
+                            name: '/videoV',
+                            arguments: {'heroTag': 'test_tag'},
+                          ),
+                          page: () => LiquidGlassDismissiblePage(
+                            onDismiss: Get.back,
+                            child: _LifecycleProbe(
+                              onInit: () {
+                                initCount++;
+                                receivedArgs = Get.arguments;
+                              },
+                              onDispose: () => disposeCount++,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Open Video'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Video'));
+        // Pump through entire zoom transition (0.0 -> 1.0)
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Video Mounted'), findsOneWidget);
+        expect(initCount, equals(1));
+        expect(disposeCount, equals(0));
+        expect(receivedArgs, equals({'heroTag': 'test_tag'}));
+
+        // Partial left-edge drag then cancel should NEVER remount child
+        final gesture = await tester.startGesture(const Offset(10, 300));
+        await gesture.moveBy(const Offset(50, 0));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Video Mounted'), findsOneWidget);
+        expect(initCount, equals(1));
+        expect(disposeCount, equals(0));
+      },
+    );
   });
+}
+
+class _LifecycleProbe extends StatefulWidget {
+  const _LifecycleProbe({required this.onInit, required this.onDispose});
+  final VoidCallback onInit;
+  final VoidCallback onDispose;
+
+  @override
+  State<_LifecycleProbe> createState() => _LifecycleProbeState();
+}
+
+class _LifecycleProbeState extends State<_LifecycleProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(body: Center(child: Text('Video Mounted')));
+  }
 }

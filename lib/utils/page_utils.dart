@@ -574,8 +574,9 @@ abstract final class PageUtils {
     };
     if (NativeIOSGlass.isIOS && Get.key.currentState != null) {
       final route = LiquidGlassZoomPageRoute<void>(
+        routeName: '/videoV',
         settings: RouteSettings(name: '/videoV', arguments: arguments),
-        builder: (_) => const VideoDetailPageV(),
+        page: () => const VideoDetailPageV(),
       );
       return off
           ? Get.key.currentState!.pushReplacement(route)

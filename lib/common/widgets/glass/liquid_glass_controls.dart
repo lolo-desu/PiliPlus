@@ -5,6 +5,7 @@ import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
 import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:flutter/gestures.dart'
     show HorizontalDragGestureRecognizer, VerticalDragGestureRecognizer;
+import 'package:get/get.dart' show GetPageRoute;
 import 'package:material_ui/material_ui.dart';
 
 /// iOS 27 Liquid Glass sliding capsule indicator for [TabBar].
@@ -439,56 +440,111 @@ Future<void> showLiquidGlassContextMenu({
   pendingAction?.call();
 }
 
-/// Apple iOS 26 App Store-style zoom-expand route for video detail pages.
-class LiquidGlassZoomPageRoute<T> extends PageRouteBuilder<T> {
+/// Tracks the screen-relative origin alignment of the last tapped video card
+/// so [LiquidGlassZoomPageRoute] expands directly out of that card (App Store /
+/// MiniBili iOS 26 zoom transition) and collapses back toward it on dismiss.
+abstract final class LiquidGlassZoomOrigin {
+  static Alignment? _pendingAlignment;
+  static DateTime? _capturedAt;
+
+  static void setFromContext(BuildContext context) {
+    final renderObj = context.findRenderObject();
+    if (renderObj is! RenderBox || !renderObj.hasSize) return;
+    final screenSize = MediaQuery.sizeOf(context);
+    if (screenSize.width <= 0 || screenSize.height <= 0) return;
+    final center = renderObj.localToGlobal(
+      Offset(renderObj.size.width / 2, renderObj.size.height / 2),
+    );
+    final ax = ((center.dx / screenSize.width) * 2.0 - 1.0).clamp(-0.9, 0.9);
+    final ay = ((center.dy / screenSize.height) * 2.0 - 1.0).clamp(-0.9, 0.9);
+    _pendingAlignment = Alignment(ax, ay);
+    _capturedAt = DateTime.now();
+  }
+
+  static Alignment consumeAlignment() {
+    final a = _pendingAlignment;
+    final t = _capturedAt;
+    _pendingAlignment = null;
+    _capturedAt = null;
+    if (a != null &&
+        t != null &&
+        DateTime.now().difference(t).inMilliseconds < 1500) {
+      return a;
+    }
+    return Alignment.center;
+  }
+}
+
+/// Apple iOS 26 App Store / MiniBili-style zoom-expand route extending
+/// [GetPageRoute] so GetX `Get.arguments`, `RouterReportManager`,
+/// `LocalHistoryEntry`, and `RouteAware` all behave 100% identically to
+/// `Get.toNamed`, while keeping widget tree identity constant across the entire
+/// transition (never unmounting or remounting the page child).
+class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   LiquidGlassZoomPageRoute({
-    required WidgetBuilder builder,
+    required super.page,
     super.settings,
-  }) : super(
-         opaque: false,
-         transitionDuration: const Duration(milliseconds: 340),
-         reverseTransitionDuration: const Duration(milliseconds: 260),
-         pageBuilder: (context, animation, secondaryAnimation) =>
-             builder(context),
-         transitionsBuilder: (context, animation, secondaryAnimation, child) {
-           final curved = CurvedAnimation(
-             parent: animation,
-             curve: LiquidGlassMotion.fluidCurve,
-             reverseCurve: Curves.easeInCubic,
-           );
-           return AnimatedBuilder(
-             animation: curved,
-             builder: (context, child) {
-               final t = curved.value;
-               final scale = 0.86 + 0.14 * t;
-               final radius = (1.0 - t) * 34.0;
-               return Stack(
-                 fit: StackFit.expand,
-                 children: [
-                   ColoredBox(
-                     color: Colors.black.withValues(alpha: 0.32 * t),
-                   ),
-                   Opacity(
-                     opacity: t.clamp(0.0, 1.0),
-                     child: Transform.scale(
-                       scale: scale,
-                       child: radius > 0.5
-                           ? ClipRSuperellipse(
-                               borderRadius: BorderRadius.all(
-                                 Radius.circular(radius),
-                               ),
-                               child: child,
-                             )
-                           : child,
-                     ),
-                   ),
-                 ],
-               );
-             },
-             child: child,
-           );
-         },
-       );
+    super.routeName,
+    Alignment? originAlignment,
+  }) : _originAlignment =
+           originAlignment ?? LiquidGlassZoomOrigin.consumeAlignment();
+
+  final Alignment _originAlignment;
+
+  @override
+  bool get opaque => false;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 340);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 260);
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: LiquidGlassMotion.fluidCurve,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return AnimatedBuilder(
+      animation: curved,
+      builder: (context, child) {
+        final t = curved.value;
+        final scale = 0.48 + 0.52 * t;
+        final radius = (1.0 - t) * 32.0;
+        final opacity = (t * 2.2).clamp(0.0, 1.0);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.36 * t),
+              ),
+            ),
+            Opacity(
+              opacity: opacity,
+              child: Transform.scale(
+                alignment: _originAlignment,
+                scale: scale,
+                child: ClipRSuperellipse(
+                  borderRadius: BorderRadius.all(Radius.circular(radius)),
+                  clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
+                  child: child,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      child: child,
+    );
+  }
 }
 
 /// Interactive App Store-style 3-way zoom-dismiss wrapper:
@@ -652,24 +708,22 @@ class _LiquidGlassDismissiblePageState extends State<LiquidGlassDismissiblePage>
     final scale = 1.0 - 0.16 * _progress;
     final radius = 34.0 * _progress;
 
-    Widget content = widget.child;
-    if (_progress > 0.001) {
-      content = Transform.translate(
+    // Keep constant widget tree structure regardless of _progress so
+    // starting or ending an interactive dismiss NEVER unmounts widget.child.
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _onPointerDown,
+      child: Transform.translate(
         offset: _offset,
         child: Transform.scale(
           scale: scale,
           child: ClipRSuperellipse(
             borderRadius: BorderRadius.all(Radius.circular(radius)),
-            child: content,
+            clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
+            child: widget.child,
           ),
         ),
-      );
-    }
-
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: _onPointerDown,
-      child: content,
+      ),
     );
   }
 }
