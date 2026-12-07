@@ -228,7 +228,7 @@ class NativeIOSTabBar extends StatefulWidget {
     required this.onSelected,
     this.onSearch,
     this.tintColor,
-    this.height = 84.0,
+    this.height = 68.0,
   });
 
   final List<NativeIOSTabItem> items;
@@ -540,9 +540,14 @@ class _NativeIOSSegmentedControlState extends State<NativeIOSSegmentedControl> {
   @override
   void didUpdateWidget(NativeIOSSegmentedControl oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final labelsChanged =
+        oldWidget.labels.length != widget.labels.length ||
+        List.generate(
+          widget.labels.length,
+          (i) => oldWidget.labels[i] != widget.labels[i],
+        ).any((e) => e);
     if (_channel != null &&
-        (oldWidget.selectedIndex != widget.selectedIndex ||
-            oldWidget.labels != widget.labels)) {
+        (oldWidget.selectedIndex != widget.selectedIndex || labelsChanged)) {
       _channel!
           .invokeMethod<void>('update', _buildParams(context))
           .catchError((_) {});
@@ -580,6 +585,81 @@ class _NativeIOSSegmentedControlState extends State<NativeIOSSegmentedControl> {
             });
         },
       ),
+    );
+  }
+}
+
+/// Real Apple iOS 26/27 `UISegmentedControl` bound bidirectionally to a Flutter
+/// [TabController] (with authentic iOS 26 liquid-droplet press & drag physics).
+class NativeIOSSegmentedTabBar extends StatefulWidget {
+  const NativeIOSSegmentedTabBar({
+    super.key,
+    required this.labels,
+    required this.controller,
+    required this.fallback,
+    this.onTap,
+    this.height = 36.0,
+  });
+
+  final List<String> labels;
+  final TabController controller;
+  final Widget fallback;
+  final ValueChanged<int>? onTap;
+  final double height;
+
+  @override
+  State<NativeIOSSegmentedTabBar> createState() =>
+      _NativeIOSSegmentedTabBarState();
+}
+
+class _NativeIOSSegmentedTabBarState extends State<NativeIOSSegmentedTabBar> {
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.controller.index;
+    widget.controller.addListener(_onChanged);
+  }
+
+  @override
+  void didUpdateWidget(NativeIOSSegmentedTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onChanged);
+      _index = widget.controller.index;
+      widget.controller.addListener(_onChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (widget.controller.index != _index && mounted) {
+      setState(() => _index = widget.controller.index);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!NativeIOSGlass.isIOS) return widget.fallback;
+    return NativeIOSSegmentedControl(
+      labels: widget.labels,
+      selectedIndex: _index.clamp(0, widget.labels.length - 1),
+      height: widget.height,
+      onChanged: (idx) {
+        if (idx >= 0 && idx < widget.controller.length) {
+          if (widget.controller.index != idx) {
+            widget.controller.animateTo(idx);
+          }
+          widget.onTap?.call(idx);
+        }
+      },
+      fallback: widget.fallback,
     );
   }
 }

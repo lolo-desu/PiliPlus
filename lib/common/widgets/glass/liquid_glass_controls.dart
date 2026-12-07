@@ -45,32 +45,19 @@ class _LiquidGlassTabIndicatorPainter extends BoxPainter {
       Radius.circular(decoration.radius.clamp(0.0, rect.shortestSide / 2)),
     );
 
-    // Subtle elevation shadow
-    final shadowPaint = Paint()
-      ..color = decoration.shadowColor
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    canvas.drawRRect(rrect.shift(const Offset(0, 1.5)), shadowPaint);
-
-    // Luminous pill fill
+    // Clean Apple-style borderless translucent pill fill (no fake wireframe rim)
     final fillPaint = Paint()
       ..color = decoration.fillColor
       ..style = PaintingStyle.fill;
     canvas.drawRRect(rrect, fillPaint);
 
-    // Specular rim border
-    final borderPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          decoration.borderColor,
-          decoration.borderColor.withValues(alpha: 0.25),
-          decoration.borderColor.withValues(alpha: 0.55),
-        ],
-      ).createShader(rect);
-    canvas.drawRRect(rrect.deflate(0.45), borderPaint);
+    if (decoration.borderColor.a > 0) {
+      final borderPaint = Paint()
+        ..color = decoration.borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.5;
+      canvas.drawRRect(rrect.deflate(0.25), borderPaint);
+    }
   }
 }
 

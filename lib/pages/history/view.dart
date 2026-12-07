@@ -2,6 +2,7 @@ import 'package:PiliPlus/common/widgets/appbar/appbar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
@@ -110,25 +111,51 @@ class _HistoryPageState extends State<HistoryPage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ?_buildPauseTip,
-                    TabBar(
-                      controller: _historyController.tabController,
-                      onTap: (index) {
-                        if (!_historyController
-                            .tabController!
-                            .indexIsChanging) {
-                          currCtr().scrollController.animToTop();
-                        } else {
-                          if (enableMultiSelect) {
+                    Padding(
+                      padding: NativeIOSGlass.isIOS
+                          ? const EdgeInsets.fromLTRB(14, 4, 14, 8)
+                          : EdgeInsets.zero,
+                      child: NativeIOSSegmentedTabBar(
+                        labels: [
+                          '全部',
+                          ...tabs.map((item) => item.name ?? ''),
+                        ],
+                        controller: _historyController.tabController!,
+                        height: 34,
+                        onTap: (index) {
+                          if (!_historyController
+                              .tabController!
+                              .indexIsChanging) {
+                            currCtr().scrollController.animToTop();
+                          } else if (enableMultiSelect) {
                             currCtr(
                               _historyController.tabController!.previousIndex,
                             ).handleSelect();
                           }
-                        }
-                      },
-                      tabs: [
-                        const Tab(text: '全部'),
-                        ...tabs.map((item) => Tab(text: item.name)),
-                      ],
+                        },
+                        fallback: TabBar(
+                          controller: _historyController.tabController,
+                          onTap: (index) {
+                            if (!_historyController
+                                .tabController!
+                                .indexIsChanging) {
+                              currCtr().scrollController.animToTop();
+                            } else {
+                              if (enableMultiSelect) {
+                                currCtr(
+                                  _historyController
+                                      .tabController!
+                                      .previousIndex,
+                                ).handleSelect();
+                              }
+                            }
+                          },
+                          tabs: [
+                            const Tab(text: '全部'),
+                            ...tabs.map((item) => Tab(text: item.name)),
+                          ],
+                        ),
+                      ),
                     ),
                     Expanded(
                       child: TabBarView(
@@ -156,51 +183,89 @@ class _HistoryPageState extends State<HistoryPage>
     );
   }
 
+  void _clearHistoryAction() {
+    _historyController.baseCtr.onClearHistory(
+      context,
+      () {
+        _historyController.loadingState.value = const Success(null);
+        if (_historyController.tabController != null) {
+          for (final item in _historyController.tabs) {
+            try {
+              Get.find<HistoryController>(
+                tag: item.type,
+              ).loadingState.value = const Success(null);
+            } catch (_) {}
+          }
+        }
+      },
+    );
+  }
+
   AppBar get _buildAppBar => AppBar(
     title: const Text('观看记录'),
     actions: [
-      IconButton(
+      LiquidGlassIconButton(
         tooltip: '搜索',
+        sfSymbol: 'magnifyingglass',
+        size: 36,
+        symbolSize: 16,
         onPressed: () => Get.toNamed('/historySearch'),
         icon: const Icon(Icons.search_outlined),
       ),
-      PopupMenuButton(
-        itemBuilder: (_) => [
-          PopupMenuItem(
-            onTap: () => _historyController.baseCtr.onPauseHistory(context),
-            child: Text(
-              !_historyController.baseCtr.pauseStatus.value
-                  ? '暂停观看记录'
-                  : '恢复观看记录',
+      const SizedBox(width: 8),
+      Obx(() {
+        final isPaused = _historyController.baseCtr.pauseStatus.value;
+        return NativeIOSGlassButton(
+          symbol: 'ellipsis',
+          size: 36,
+          symbolSize: 16,
+          style: NativeIOSButtonStyle.glass,
+          menuItems: [
+            NativeIOSMenuItem(
+              title: !isPaused ? '暂停观看记录' : '恢复观看记录',
+              symbol: !isPaused ? 'pause.circle' : 'play.circle',
             ),
-          ),
-          PopupMenuItem(
-            onTap: () => _historyController.baseCtr.onClearHistory(
-              context,
-              () {
-                _historyController.loadingState.value = const Success(null);
-                if (_historyController.tabController != null) {
-                  for (final item in _historyController.tabs) {
-                    try {
-                      Get.find<HistoryController>(
-                        tag: item.type,
-                      ).loadingState.value = const Success(
-                        null,
-                      );
-                    } catch (_) {}
-                  }
-                }
-              },
+            const NativeIOSMenuItem(
+              title: '清空观看记录',
+              symbol: 'trash',
+              destructive: true,
             ),
-            child: const Text('清空观看记录'),
+            const NativeIOSMenuItem(
+              title: '删除已看记录',
+              symbol: 'checkmark.circle',
+            ),
+          ],
+          onMenuSelected: (idx) {
+            switch (idx) {
+              case 0:
+                _historyController.baseCtr.onPauseHistory(context);
+              case 1:
+                _clearHistoryAction();
+              case 2:
+                currCtr().onDelViewedHistory();
+            }
+          },
+          fallback: PopupMenuButton(
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                onTap: () => _historyController.baseCtr.onPauseHistory(context),
+                child: Text(
+                  !isPaused ? '暂停观看记录' : '恢复观看记录',
+                ),
+              ),
+              PopupMenuItem(
+                onTap: _clearHistoryAction,
+                child: const Text('清空观看记录'),
+              ),
+              PopupMenuItem(
+                onTap: currCtr().onDelViewedHistory,
+                child: const Text('删除已看记录'),
+              ),
+            ],
           ),
-          PopupMenuItem(
-            onTap: currCtr().onDelViewedHistory,
-            child: const Text('删除已看记录'),
-          ),
-        ],
-      ),
-      const SizedBox(width: 6),
+        );
+      }),
+      const SizedBox(width: 12),
     ],
   );
 

@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -58,7 +59,10 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
         actions: [
           Obx(
             () => _showVideoFavMenu.value
-                ? IconButton(
+                ? LiquidGlassIconButton(
+                    sfSymbol: 'plus',
+                    size: 34,
+                    symbolSize: 16,
                     onPressed: () => Get.toNamed('/createFav')?.then(
                       (data) {
                         if (data != null) {
@@ -78,9 +82,13 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                   )
                 : const SizedBox.shrink(),
           ),
+          const SizedBox(width: 6),
           Obx(
             () => _showVideoFavMenu.value
-                ? IconButton(
+                ? LiquidGlassIconButton(
+                    sfSymbol: 'arrow.up.arrow.down',
+                    size: 34,
+                    symbolSize: 15,
                     onPressed: () {
                       if (_favController.loadingState.value.isSuccess) {
                         if (!_favController.isEnd) {
@@ -97,9 +105,13 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                   )
                 : const SizedBox.shrink(),
           ),
+          const SizedBox(width: 6),
           Obx(
             () => _showVideoFavMenu.value
-                ? IconButton(
+                ? LiquidGlassIconButton(
+                    sfSymbol: 'magnifyingglass',
+                    size: 34,
+                    symbolSize: 15,
                     onPressed: () {
                       if (_favController.loadingState.value case Success(
                         :final response,
@@ -124,39 +136,69 @@ class _FavPageState extends State<FavPage> with SingleTickerProviderStateMixin {
                   )
                 : const SizedBox.shrink(),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 10),
         ],
       ),
       body: ViewSafeArea(
         child: Column(
           children: [
-            TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              tabs: FavTabType.values
-                  .map((item) => Tab(text: item.title))
-                  .toList(),
-              onTap: (index) {
-                try {
-                  if (!_tabController.indexIsChanging) {
-                    switch (FavTabType.values[index]) {
-                      case FavTabType.video:
-                        _favController.scrollController.animToTop();
-                      case FavTabType.article:
-                        Get.find<FavArticleController>().scrollController
-                            .animToTop();
-                      case FavTabType.topic:
-                        Get.find<FavTopicController>().scrollController
-                            .animToTop();
-                      case FavTabType.cheese:
-                        Get.find<FavCheeseController>().scrollController
-                            .animToTop();
-                      default:
+            Padding(
+              padding: NativeIOSGlass.isIOS
+                  ? const EdgeInsets.fromLTRB(14, 4, 14, 8)
+                  : EdgeInsets.zero,
+              child: NativeIOSGlassTabStrip(
+                labels: FavTabType.values.map((item) => item.title).toList(),
+                controller: _tabController,
+                height: 40,
+                onTap: (index) {
+                  try {
+                    if (!_tabController.indexIsChanging) {
+                      switch (FavTabType.values[index]) {
+                        case FavTabType.video:
+                          _favController.scrollController.animToTop();
+                        case FavTabType.article:
+                          Get.find<FavArticleController>().scrollController
+                              .animToTop();
+                        case FavTabType.topic:
+                          Get.find<FavTopicController>().scrollController
+                              .animToTop();
+                        case FavTabType.cheese:
+                          Get.find<FavCheeseController>().scrollController
+                              .animToTop();
+                        default:
+                      }
                     }
-                  }
-                } catch (_) {}
-              },
+                  } catch (_) {}
+                },
+                fallback: TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: FavTabType.values
+                      .map((item) => Tab(text: item.title))
+                      .toList(),
+                  onTap: (index) {
+                    try {
+                      if (!_tabController.indexIsChanging) {
+                        switch (FavTabType.values[index]) {
+                          case FavTabType.video:
+                            _favController.scrollController.animToTop();
+                          case FavTabType.article:
+                            Get.find<FavArticleController>().scrollController
+                                .animToTop();
+                          case FavTabType.topic:
+                            Get.find<FavTopicController>().scrollController
+                                .animToTop();
+                          case FavTabType.cheese:
+                            Get.find<FavCheeseController>().scrollController
+                                .animToTop();
+                          default:
+                        }
+                      }
+                    } catch (_) {}
+                  },
+                ),
+              ),
             ),
             Expanded(
               child: tabBarView(

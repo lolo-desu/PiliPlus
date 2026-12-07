@@ -5,8 +5,8 @@ import UIKit
 ///
 /// Registers:
 /// - `piliplus/native_glass_view`         -> Real `UIVisualEffectView(effect: UIGlassEffect)` passthrough backdrop with unclipped shadow bleed
-/// - `piliplus/native_tab_bar`            -> Real iOS 26/27 floating `UIGlassContainerEffect` + `UIGlassEffect` tab bar & liquid glass active lens (icon-only idle, press/drag label reveal)
-/// - `piliplus/native_glass_tab_strip`    -> Real iOS 26/27 horizontal scrollable category tab bar with genuine sliding `UIGlassEffect` capsule pill
+/// - `piliplus/native_tab_bar`            -> Real iOS 26/27 dual-`UITabBar` (left main tabs + right circular Search orb) with genuine Apple press-magnify-drag liquid-droplet physics
+/// - `piliplus/native_glass_tab_strip`    -> Real iOS 26/27 horizontal scrollable category capsule (`UIGlassEffect` + crisp accent indicator)
 /// - `piliplus/native_glass_button`       -> Real `UIButton.Configuration.glass()` / `.clearGlass()` / `.prominentGlass()` (+ long-press & optional `UIMenu`)
 /// - `piliplus/native_segmented_control`  -> Real iOS 26/27 `UISegmentedControl`
 /// - `piliplus/native_ui` (MethodChannel) -> Native `UIAlertController` alerts, action sheets, and haptics
@@ -476,166 +476,27 @@ private final class NativeGlassViewFactory: NSObject, FlutterPlatformViewFactory
   }
 }
 
-// MARK: - 2. Native iOS 26/27 Floating Liquid Glass Tab Bar (True UIGlassContainerEffect + UIGlassEffect Lens)
+// MARK: - 2. Native iOS 26/27 Dual-UITabBar PlatformView (Genuine Apple Magnifying Liquid-Droplet Drag + Search Orb)
 
-private struct NativeTabSlotSpec {
-  let title: String
-  let symbol: String
-  let selectedSymbol: String
-  let badge: String?
-}
+/// Container view hosting Apple's real `UITabBar` (left main tabs) + real
+/// single-item `UITabBar` (right circular Search orb), following Serverpod's
+/// `cupertino_native` dual-UITabBar architecture for 100% authentic iOS 26/27
+/// interactive liquid-droplet magnification, stretch, wobble, and slide physics.
+private final class DualNativeTabBarContainerView: UIView {
+  let tabBarLeft = UITabBar(frame: .zero)
+  let tabBarRight = UITabBar(frame: .zero)
+  var showSearchOrb = true
 
-private final class NativeGlassTabSlotView: UIView {
-  let iconView = UIImageView()
-  let label = UILabel()
-  let badgePill = UILabel()
+  private var leftLeading: NSLayoutConstraint!
+  private var leftTrailing: NSLayoutConstraint!
+  private var leftBottom: NSLayoutConstraint!
+  private var leftWidth: NSLayoutConstraint?
 
-  private var iconCenterYConstraint: NSLayoutConstraint!
-  private var isShowingLabel = false
+  private var rightTrailing: NSLayoutConstraint!
+  private var rightBottom: NSLayoutConstraint!
+  private var rightWidth: NSLayoutConstraint!
 
-  override init(frame: CGRect) {
-    super.init(frame: frame)
-    backgroundColor = .clear
-    isUserInteractionEnabled = false
-
-    iconView.contentMode = .scaleAspectFit
-    iconView.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(iconView)
-
-    label.font = .systemFont(ofSize: 10.0, weight: .semibold)
-    label.textAlignment = .center
-    label.alpha = 0.0
-    label.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(label)
-
-    badgePill.font = .systemFont(ofSize: 9.5, weight: .bold)
-    badgePill.textColor = .white
-    badgePill.backgroundColor = .systemRed
-    badgePill.textAlignment = .center
-    badgePill.clipsToBounds = true
-    badgePill.layer.cornerCurve = .continuous
-    badgePill.isHidden = true
-    badgePill.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(badgePill)
-
-    iconCenterYConstraint = iconView.centerYAnchor.constraint(
-      equalTo: centerYAnchor,
-      constant: 0
-    )
-
-    NSLayoutConstraint.activate([
-      iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
-      iconCenterYConstraint,
-      iconView.widthAnchor.constraint(equalToConstant: 24),
-      iconView.heightAnchor.constraint(equalToConstant: 24),
-
-      label.centerXAnchor.constraint(equalTo: centerXAnchor),
-      label.topAnchor.constraint(equalTo: iconView.bottomAnchor, constant: 1.5),
-      label.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 4),
-      label.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
-
-      badgePill.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: -6),
-      badgePill.topAnchor.constraint(equalTo: iconView.topAnchor, constant: -4),
-      badgePill.heightAnchor.constraint(greaterThanOrEqualToConstant: 14),
-    ])
-  }
-
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) has not been implemented")
-  }
-
-  func configure(
-    spec: NativeTabSlotSpec,
-    selected: Bool,
-    accentColor: UIColor,
-    isDark: Bool
-  ) {
-    let symbolName = selected ? spec.selectedSymbol : spec.symbol
-    let cfg = UIImage.SymbolConfiguration(
-      pointSize: 20.5,
-      weight: selected ? .semibold : .medium
-    )
-    iconView.image = UIImage(systemName: symbolName, withConfiguration: cfg)
-    let inactiveColor = isDark
-      ? UIColor.white.withAlphaComponent(0.78)
-      : UIColor.label.withAlphaComponent(0.74)
-    iconView.tintColor = selected ? accentColor : inactiveColor
-
-    label.text = spec.title
-    label.textColor = selected ? accentColor : inactiveColor
-
-    if let badge = spec.badge, !badge.isEmpty {
-      badgePill.isHidden = false
-      if badge == "•" {
-        badgePill.text = ""
-        badgePill.layer.cornerRadius = 4
-        badgePill.bounds.size = CGSize(width: 8, height: 8)
-      } else {
-        badgePill.text = " \(badge) "
-        badgePill.layer.cornerRadius = 7
-      }
-    } else {
-      badgePill.isHidden = true
-    }
-  }
-
-  func setLabelVisible(_ visible: Bool, animated: Bool) {
-    guard isShowingLabel != visible else { return }
-    isShowingLabel = visible
-    let updates = {
-      self.iconCenterYConstraint.constant = visible ? -6.5 : 0.0
-      self.iconView.transform = visible
-        ? CGAffineTransform(scaleX: 0.84, y: 0.84)
-        : .identity
-      self.label.alpha = visible ? 1.0 : 0.0
-      self.label.transform = visible
-        ? .identity
-        : CGAffineTransform(translationX: 0, y: 4)
-      self.layoutIfNeeded()
-    }
-    if animated {
-      UIView.animate(
-        withDuration: 0.28,
-        delay: 0,
-        usingSpringWithDamping: 0.78,
-        initialSpringVelocity: 0.5,
-        options: [.allowUserInteraction, .beginFromCurrentState],
-        animations: updates
-      )
-    } else {
-      updates()
-    }
-  }
-}
-
-private final class FloatingNativeGlassTabBarView: UIView {
-  private static let barHeight: CGFloat = 54.0
-  private static let slotWidth: CGFloat = 74.0
-  private static let barHorizontalPadding: CGFloat = 6.0
-  private static let lensInset: CGFloat = 4.5
-
-  private let containerEffectView = UIVisualEffectView(effect: nil)
-  private let outerGlassView = UIVisualEffectView(effect: nil)
-  private let lensGlassView = UIVisualEffectView(effect: nil)
-  private let slotsStack = UIStackView()
-  private let searchButton = UIButton(type: .system)
-
-  private var slotViews: [NativeGlassTabSlotView] = []
-  private var specs: [NativeTabSlotSpec] = []
-  private var selectedIndex: Int = 0
-  private var hoveredIndex: Int?
-  private var isDark: Bool = false
-  private var accentColor: UIColor = .systemGreen
-  private var bottomInset: CGFloat = 0.0
-  private var showSearchOrb: Bool = true
-
-  private var pillWidthConstraint: NSLayoutConstraint!
-  private var totalWidthConstraint: NSLayoutConstraint!
-  private var barBottomConstraint: NSLayoutConstraint!
-  private let selectionFeedback = UISelectionFeedbackGenerator()
-
-  var onSelect: ((Int) -> Void)?
-  var onSearch: (() -> Void)?
+  private var currentBottomInset: CGFloat = 0
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -643,320 +504,85 @@ private final class FloatingNativeGlassTabBarView: UIView {
     isOpaque = false
     clipsToBounds = false
 
-    containerEffectView.backgroundColor = .clear
-    containerEffectView.isOpaque = false
-    containerEffectView.translatesAutoresizingMaskIntoConstraints = false
-    addSubview(containerEffectView)
+    tabBarLeft.translatesAutoresizingMaskIntoConstraints = false
+    tabBarRight.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(tabBarLeft)
+    addSubview(tabBarRight)
 
-    outerGlassView.backgroundColor = .clear
-    outerGlassView.isOpaque = false
-    outerGlassView.isUserInteractionEnabled = false
-    outerGlassView.translatesAutoresizingMaskIntoConstraints = false
-    containerEffectView.contentView.addSubview(outerGlassView)
+    let appearance = UITabBarAppearance()
+    appearance.configureWithDefaultBackground()
+    tabBarLeft.standardAppearance = appearance
+    tabBarRight.standardAppearance = appearance
+    if #available(iOS 15.0, *) {
+      tabBarLeft.scrollEdgeAppearance = appearance
+      tabBarRight.scrollEdgeAppearance = appearance
+    }
 
-    lensGlassView.backgroundColor = .clear
-    lensGlassView.isOpaque = false
-    lensGlassView.isUserInteractionEnabled = false
-    containerEffectView.contentView.addSubview(lensGlassView)
+    leftLeading = tabBarLeft.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4)
+    leftTrailing = tabBarLeft.trailingAnchor.constraint(equalTo: tabBarRight.leadingAnchor, constant: 6)
+    leftBottom = tabBarLeft.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
 
-    slotsStack.axis = .horizontal
-    slotsStack.distribution = .fillEqually
-    slotsStack.alignment = .fill
-    slotsStack.isUserInteractionEnabled = false
-    slotsStack.translatesAutoresizingMaskIntoConstraints = false
-    containerEffectView.contentView.addSubview(slotsStack)
-
-    searchButton.translatesAutoresizingMaskIntoConstraints = false
-    searchButton.addTarget(
-      self,
-      action: #selector(handleSearchTap),
-      for: .touchUpInside
-    )
-    containerEffectView.contentView.addSubview(searchButton)
-
-    pillWidthConstraint = outerGlassView.widthAnchor.constraint(equalToConstant: 234)
-    totalWidthConstraint = containerEffectView.widthAnchor.constraint(equalToConstant: 300)
-    barBottomConstraint = containerEffectView.bottomAnchor.constraint(
-      equalTo: bottomAnchor,
-      constant: -10
-    )
+    rightTrailing = tabBarRight.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4)
+    rightBottom = tabBarRight.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
+    rightWidth = tabBarRight.widthAnchor.constraint(equalToConstant: 88)
 
     NSLayoutConstraint.activate([
-      containerEffectView.centerXAnchor.constraint(equalTo: centerXAnchor),
-      barBottomConstraint,
-      containerEffectView.heightAnchor.constraint(equalToConstant: Self.barHeight),
-      totalWidthConstraint,
-
-      outerGlassView.leadingAnchor.constraint(equalTo: containerEffectView.contentView.leadingAnchor),
-      outerGlassView.topAnchor.constraint(equalTo: containerEffectView.contentView.topAnchor),
-      outerGlassView.bottomAnchor.constraint(equalTo: containerEffectView.contentView.bottomAnchor),
-      pillWidthConstraint,
-
-      slotsStack.leadingAnchor.constraint(
-        equalTo: outerGlassView.leadingAnchor,
-        constant: Self.barHorizontalPadding
-      ),
-      slotsStack.trailingAnchor.constraint(
-        equalTo: outerGlassView.trailingAnchor,
-        constant: -Self.barHorizontalPadding
-      ),
-      slotsStack.topAnchor.constraint(equalTo: outerGlassView.topAnchor),
-      slotsStack.bottomAnchor.constraint(equalTo: outerGlassView.bottomAnchor),
-
-      searchButton.trailingAnchor.constraint(equalTo: containerEffectView.contentView.trailingAnchor),
-      searchButton.centerYAnchor.constraint(equalTo: containerEffectView.contentView.centerYAnchor),
-      searchButton.widthAnchor.constraint(equalToConstant: Self.barHeight),
-      searchButton.heightAnchor.constraint(equalToConstant: Self.barHeight),
+      leftLeading,
+      leftTrailing,
+      leftBottom,
+      rightTrailing,
+      rightBottom,
+      rightWidth,
     ])
-
-    applyGlassEffect()
   }
 
   required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
   }
 
-  @objc private func handleSearchTap() {
-    UISelectionFeedbackGenerator().selectionChanged()
-    onSearch?()
+  func updateLayout(bottomInset: CGFloat, showSearch: Bool) {
+    currentBottomInset = bottomInset
+    showSearchOrb = showSearch
+    tabBarRight.isHidden = !showSearch
+
+    // Float cleanly just above the home indicator at UITabBar's natural intrinsic height (~49pt)
+    let bottomOffset = -(max(bottomInset, 8.0) > 10 ? bottomInset - 14.0 : 8.0)
+    leftBottom.constant = bottomOffset
+    rightBottom.constant = bottomOffset
+
+    if showSearch {
+      leftTrailing.isActive = true
+      leftWidth?.isActive = false
+    } else {
+      leftTrailing.isActive = false
+      if leftWidth == nil {
+        leftWidth = tabBarLeft.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4)
+      }
+      leftWidth?.isActive = true
+    }
   }
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-    let ptInContainer = convert(point, to: containerEffectView.contentView)
-    if showSearchOrb && searchButton.frame.insetBy(dx: -4, dy: -4).contains(ptInContainer) {
-      return searchButton
+    let leftPt = convert(point, to: tabBarLeft)
+    if tabBarLeft.bounds.contains(leftPt), let hit = tabBarLeft.hitTest(leftPt, with: event) {
+      return hit
     }
-    if outerGlassView.frame.insetBy(dx: -4, dy: -4).contains(ptInContainer) {
-      return self
+    if showSearchOrb {
+      let rightPt = convert(point, to: tabBarRight)
+      if tabBarRight.bounds.contains(rightPt), let hit = tabBarRight.hitTest(rightPt, with: event) {
+        return hit
+      }
     }
     return nil
   }
-
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    positionLens(for: hoveredIndex ?? selectedIndex, pressed: hoveredIndex != nil, animated: false)
-  }
-
-  func apply(params: [String: Any]) {
-    isDark = params["isDark"] as? Bool ?? false
-    if let tintArgb = (params["tintColor"] as? NSNumber)?.intValue {
-      accentColor = UIColor.fromARGB(tintArgb)
-    }
-    if let inset = (params["bottomInset"] as? NSNumber)?.doubleValue {
-      bottomInset = CGFloat(inset)
-      barBottomConstraint.constant = -(max(bottomInset, 8.0) + 4.0)
-    }
-
-    let style: UIUserInterfaceStyle = isDark ? .dark : .light
-    overrideUserInterfaceStyle = style
-    containerEffectView.overrideUserInterfaceStyle = style
-    outerGlassView.overrideUserInterfaceStyle = style
-    lensGlassView.overrideUserInterfaceStyle = style
-    searchButton.overrideUserInterfaceStyle = style
-    if let showSearch = params["showSearchOrb"] as? Bool {
-      showSearchOrb = showSearch
-      searchButton.isHidden = !showSearch
-    }
-    applyGlassEffect()
-
-    if let rawItems = params["items"] as? [[String: Any]] {
-      let newSpecs = rawItems.map { item in
-        NativeTabSlotSpec(
-          title: item["title"] as? String ?? "",
-          symbol: item["symbol"] as? String ?? "circle",
-          selectedSymbol: item["selectedSymbol"] as? String
-            ?? (item["symbol"] as? String ?? "circle"),
-          badge: item["badge"] as? String
-        )
-      }
-      let countChanged = newSpecs.count != specs.count
-      specs = newSpecs
-      if countChanged {
-        rebuildSlots()
-      }
-    }
-
-    if let idx = (params["selectedIndex"] as? NSNumber)?.intValue,
-      idx >= 0 && idx < max(specs.count, 1)
-    {
-      let changed = selectedIndex != idx
-      selectedIndex = idx
-      refreshSlotAppearance()
-      positionLens(for: hoveredIndex ?? selectedIndex, pressed: hoveredIndex != nil, animated: changed)
-    } else {
-      refreshSlotAppearance()
-    }
-  }
-
-  private func applyGlassEffect() {
-    if #available(iOS 26.0, *) {
-      let containerEffect = UIGlassContainerEffect()
-      containerEffect.spacing = 8.0
-      containerEffectView.effect = containerEffect
-
-      let outerGlass = UIGlassEffect(style: .regular)
-      outerGlass.isInteractive = true
-      outerGlassView.effect = outerGlass
-      outerGlassView.cornerConfiguration = .capsule()
-
-      let lensGlass = UIGlassEffect(style: .regular)
-      lensGlass.isInteractive = true
-      lensGlass.tintColor = accentColor.withAlphaComponent(isDark ? 0.24 : 0.14)
-      lensGlassView.effect = lensGlass
-      lensGlassView.cornerConfiguration = .capsule()
-
-      var sCfg = UIButton.Configuration.glass()
-      let sym = UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)
-      sCfg.image = UIImage(systemName: "magnifyingglass", withConfiguration: sym)
-      sCfg.baseForegroundColor = isDark ? .white : .label
-      sCfg.cornerStyle = .capsule
-      searchButton.configuration = sCfg
-    } else {
-      outerGlassView.effect = UIBlurEffect(
-        style: isDark ? .systemChromeMaterialDark : .systemChromeMaterialLight
-      )
-      outerGlassView.clipsToBounds = true
-      outerGlassView.layer.cornerCurve = .continuous
-      outerGlassView.layer.cornerRadius = Self.barHeight / 2.0
-
-      lensGlassView.effect = UIBlurEffect(
-        style: isDark ? .systemThinMaterialLight : .systemThinMaterialDark
-      )
-      lensGlassView.clipsToBounds = true
-      lensGlassView.layer.cornerCurve = .continuous
-      lensGlassView.layer.cornerRadius = (Self.barHeight - Self.lensInset * 2) / 2.0
-
-      var sCfg = UIButton.Configuration.tinted()
-      sCfg.image = UIImage(systemName: "magnifyingglass")
-      sCfg.cornerStyle = .capsule
-      searchButton.configuration = sCfg
-    }
-  }
-
-  private func rebuildSlots() {
-    slotViews.forEach { $0.removeFromSuperview() }
-    slotViews.removeAll()
-
-    for _ in specs {
-      let slot = NativeGlassTabSlotView()
-      slotsStack.addArrangedSubview(slot)
-      slotViews.append(slot)
-    }
-    let count = max(specs.count, 2)
-    let pillWidth = CGFloat(count) * Self.slotWidth + Self.barHorizontalPadding * 2
-    pillWidthConstraint.constant = pillWidth
-    totalWidthConstraint.constant = showSearchOrb
-      ? (pillWidth + 12.0 + Self.barHeight)
-      : pillWidth
-    setNeedsLayout()
-    layoutIfNeeded()
-    refreshSlotAppearance()
-    positionLens(for: selectedIndex, pressed: false, animated: false)
-  }
-
-  private func refreshSlotAppearance() {
-    let activeIdx = hoveredIndex ?? selectedIndex
-    for (i, slot) in slotViews.enumerated() where i < specs.count {
-      slot.configure(
-        spec: specs[i],
-        selected: i == activeIdx,
-        accentColor: accentColor,
-        isDark: isDark
-      )
-    }
-  }
-
-  private func positionLens(for index: Int, pressed: Bool, animated: Bool) {
-    guard !specs.isEmpty else { return }
-    let clamped = max(0, min(index, specs.count - 1))
-    let totalInnerWidth = max(outerGlassView.bounds.width - Self.barHorizontalPadding * 2, 1)
-    let slotW = totalInnerWidth / CGFloat(specs.count)
-    let lensH = Self.barHeight - Self.lensInset * 2
-    let lensW = max(slotW - 4.0, 44.0)
-    let x = Self.barHorizontalPadding + CGFloat(clamped) * slotW + (slotW - lensW) / 2.0
-    let y = Self.lensInset
-
-    let targetFrame = CGRect(x: x, y: y, width: lensW, height: lensH)
-    let updates = {
-      self.lensGlassView.transform = .identity
-      self.lensGlassView.frame = targetFrame
-      if pressed {
-        self.lensGlassView.transform = CGAffineTransform(scaleX: 1.09, y: 1.08)
-      }
-    }
-
-    if animated {
-      UIView.animate(
-        withDuration: 0.34,
-        delay: 0,
-        usingSpringWithDamping: 0.74,
-        initialSpringVelocity: 0.65,
-        options: [.allowUserInteraction, .beginFromCurrentState],
-        animations: updates
-      )
-    } else {
-      updates()
-    }
-  }
-
-  private func indexForTouch(_ touch: UITouch) -> Int {
-    guard !specs.isEmpty else { return 0 }
-    let local = touch.location(in: slotsStack)
-    let ratio = max(0.0, min(0.9999, local.x / max(slotsStack.bounds.width, 1.0)))
-    return Int(ratio * CGFloat(specs.count))
-  }
-
-  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-    guard let touch = touches.first else { return }
-    selectionFeedback.prepare()
-    let idx = indexForTouch(touch)
-    hoveredIndex = idx
-    refreshSlotAppearance()
-    for (i, slot) in slotViews.enumerated() {
-      slot.setLabelVisible(i == idx, animated: true)
-    }
-    positionLens(for: idx, pressed: true, animated: true)
-  }
-
-  override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-    guard let touch = touches.first else { return }
-    let idx = indexForTouch(touch)
-    if hoveredIndex != idx {
-      hoveredIndex = idx
-      selectionFeedback.selectionChanged()
-      refreshSlotAppearance()
-      for (i, slot) in slotViews.enumerated() {
-        slot.setLabelVisible(i == idx, animated: true)
-      }
-      positionLens(for: idx, pressed: true, animated: true)
-    }
-  }
-
-  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-    let target = hoveredIndex ?? selectedIndex
-    hoveredIndex = nil
-    selectedIndex = target
-    for slot in slotViews {
-      slot.setLabelVisible(false, animated: true)
-    }
-    refreshSlotAppearance()
-    positionLens(for: selectedIndex, pressed: false, animated: true)
-    onSelect?(target)
-  }
-
-  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-    hoveredIndex = nil
-    for slot in slotViews {
-      slot.setLabelVisible(false, animated: true)
-    }
-    refreshSlotAppearance()
-    positionLens(for: selectedIndex, pressed: false, animated: true)
-  }
 }
 
-private final class NativeTabBarPlatformView: NSObject, FlutterPlatformView {
-  private let tabBarView: FloatingNativeGlassTabBarView
+private final class NativeTabBarPlatformView: NSObject, FlutterPlatformView,
+  UITabBarDelegate
+{
+  private let container: DualNativeTabBarContainerView
   private let channel: FlutterMethodChannel
+  private var lastItemsSignature = ""
 
   init(
     frame: CGRect,
@@ -964,28 +590,34 @@ private final class NativeTabBarPlatformView: NSObject, FlutterPlatformView {
     arguments args: Any?,
     messenger: FlutterBinaryMessenger
   ) {
-    self.tabBarView = FloatingNativeGlassTabBarView(frame: frame)
+    self.container = DualNativeTabBarContainerView(frame: frame)
     self.channel = FlutterMethodChannel(
       name: "piliplus/native_tab_bar/\(viewId)",
       binaryMessenger: messenger
     )
     super.init()
 
-    tabBarView.onSelect = { [weak self] index in
-      self?.channel.invokeMethod("onSelect", arguments: index)
-    }
-    tabBarView.onSearch = { [weak self] in
-      self?.channel.invokeMethod("onSearch", arguments: nil)
-    }
+    container.tabBarLeft.delegate = self
+    container.tabBarRight.delegate = self
+
+    // Configure right circular floating Search orb as a real single-item UITabBar
+    let searchItem = UITabBarItem(
+      title: nil,
+      image: UIImage(systemName: "magnifyingglass"),
+      selectedImage: UIImage(systemName: "magnifyingglass")
+    )
+    searchItem.tag = -1
+    container.tabBarRight.items = [searchItem]
+    container.tabBarRight.selectedItem = nil
 
     if let params = args as? [String: Any] {
-      tabBarView.apply(params: params)
+      apply(params: params)
     }
 
     channel.setMethodCallHandler { [weak self] call, result in
       if call.method == "update", let params = call.arguments as? [String: Any] {
         DispatchQueue.main.async {
-          self?.tabBarView.apply(params: params)
+          self?.apply(params: params)
         }
         result(nil)
       } else {
@@ -994,7 +626,75 @@ private final class NativeTabBarPlatformView: NSObject, FlutterPlatformView {
     }
   }
 
-  func view() -> UIView { tabBarView }
+  func view() -> UIView { container }
+
+  private func apply(params: [String: Any]) {
+    let isDark = params["isDark"] as? Bool ?? false
+    let style: UIUserInterfaceStyle = isDark ? .dark : .light
+    container.overrideUserInterfaceStyle = style
+    container.tabBarLeft.overrideUserInterfaceStyle = style
+    container.tabBarRight.overrideUserInterfaceStyle = style
+
+    if let tintArgb = (params["tintColor"] as? NSNumber)?.intValue {
+      let tint = UIColor.fromARGB(tintArgb)
+      container.tabBarLeft.tintColor = tint
+      container.tabBarRight.tintColor = tint
+    }
+
+    let bottomInset = (params["bottomInset"] as? NSNumber)?.doubleValue ?? 0.0
+    let showSearch = params["showSearchOrb"] as? Bool ?? true
+    container.updateLayout(bottomInset: CGFloat(bottomInset), showSearch: showSearch)
+
+    if let rawItems = params["items"] as? [[String: Any]] {
+      let sig = rawItems.map {
+        "\($0["title"] ?? "")|\($0["symbol"] ?? "")|\($0["selectedSymbol"] ?? "")|\($0["badge"] ?? "")"
+      }.joined(separator: ";")
+
+      if sig != lastItemsSignature {
+        lastItemsSignature = sig
+        var barItems: [UITabBarItem] = []
+        barItems.reserveCapacity(rawItems.count)
+        for (index, item) in rawItems.enumerated() {
+          let title = item["title"] as? String ?? ""
+          let symbol = item["symbol"] as? String ?? "circle"
+          let selectedSymbol = item["selectedSymbol"] as? String ?? symbol
+          let badge = item["badge"] as? String
+
+          let barItem = UITabBarItem(
+            title: title,
+            image: UIImage(systemName: symbol),
+            selectedImage: UIImage(systemName: selectedSymbol)
+          )
+          barItem.tag = index
+          barItem.badgeValue = (badge != nil && !badge!.isEmpty) ? badge : nil
+          barItems.append(barItem)
+        }
+        container.tabBarLeft.items = barItems
+      }
+    }
+
+    if let selectedIndex = (params["selectedIndex"] as? NSNumber)?.intValue,
+      let items = container.tabBarLeft.items,
+      selectedIndex >= 0 && selectedIndex < items.count
+    {
+      container.tabBarLeft.selectedItem = items[selectedIndex]
+      container.tabBarRight.selectedItem = nil
+    }
+  }
+
+  func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+    if tabBar === container.tabBarRight {
+      // Deselect search orb immediately so it stays an action orb
+      DispatchQueue.main.async {
+        tabBar.selectedItem = nil
+      }
+      channel.invokeMethod("onSearch", arguments: nil)
+      return
+    }
+    if let items = container.tabBarLeft.items, let idx = items.firstIndex(of: item) {
+      channel.invokeMethod("onSelect", arguments: idx)
+    }
+  }
 }
 
 private final class NativeTabBarViewFactory: NSObject, FlutterPlatformViewFactory {
@@ -1020,20 +720,20 @@ private final class NativeTabBarViewFactory: NSObject, FlutterPlatformViewFactor
   }
 }
 
-// MARK: - 3. Native iOS 26/27 Floating Liquid Glass Category Capsule Strip (MiniBili / iOS 26 Style)
+// MARK: - 3. Native iOS 26/27 Floating Liquid Glass Category Capsule Strip (Pure Single-Layer UIGlassEffect + Crisp Accent Indicator)
 
 private final class NativeGlassTabStripView: UIView {
   private let outerGlassView = UIVisualEffectView(effect: nil)
   private let scrollView = UIScrollView()
   private let contentHolder = UIView()
-  private let activePillView = UIView()
+  private let underlineView = UIView()
   private let buttonsStack = UIStackView()
 
   private var buttons: [UIButton] = []
   private var labels: [String] = []
   private var selectedIndex: Int = 0
   private var isDark: Bool = false
-  private var accentColor: UIColor = .systemGreen
+  private var accentColor: UIColor = .systemPink
 
   var onSelect: ((Int) -> Void)?
 
@@ -1059,16 +759,15 @@ private final class NativeGlassTabStripView: UIView {
     contentHolder.translatesAutoresizingMaskIntoConstraints = false
     scrollView.addSubview(contentHolder)
 
-    activePillView.isUserInteractionEnabled = false
-    activePillView.layer.cornerCurve = .continuous
-    activePillView.layer.cornerRadius = 15.5
-    contentHolder.addSubview(activePillView)
-
     buttonsStack.axis = .horizontal
     buttonsStack.spacing = 2
     buttonsStack.alignment = .center
     buttonsStack.translatesAutoresizingMaskIntoConstraints = false
     contentHolder.addSubview(buttonsStack)
+
+    underlineView.isUserInteractionEnabled = false
+    underlineView.layer.cornerRadius = 1.25
+    contentHolder.addSubview(underlineView)
 
     NSLayoutConstraint.activate([
       outerGlassView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -1087,8 +786,8 @@ private final class NativeGlassTabStripView: UIView {
       contentHolder.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
       contentHolder.heightAnchor.constraint(equalTo: scrollView.frameLayoutGuide.heightAnchor),
 
-      buttonsStack.leadingAnchor.constraint(equalTo: contentHolder.leadingAnchor, constant: 5),
-      buttonsStack.trailingAnchor.constraint(equalTo: contentHolder.trailingAnchor, constant: -5),
+      buttonsStack.leadingAnchor.constraint(equalTo: contentHolder.leadingAnchor, constant: 8),
+      buttonsStack.trailingAnchor.constraint(equalTo: contentHolder.trailingAnchor, constant: -8),
       buttonsStack.topAnchor.constraint(equalTo: contentHolder.topAnchor),
       buttonsStack.bottomAnchor.constraint(equalTo: contentHolder.bottomAnchor),
     ])
@@ -1102,7 +801,7 @@ private final class NativeGlassTabStripView: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    positionPill(animated: false)
+    positionUnderline(animated: false)
   }
 
   func apply(params: [String: Any]) {
@@ -1127,7 +826,7 @@ private final class NativeGlassTabStripView: UIView {
       let changed = selectedIndex != idx
       selectedIndex = idx
       updateButtonStyles()
-      positionPill(animated: changed)
+      positionUnderline(animated: changed)
     } else {
       updateButtonStyles()
     }
@@ -1145,11 +844,9 @@ private final class NativeGlassTabStripView: UIView {
       )
       outerGlassView.clipsToBounds = true
       outerGlassView.layer.cornerCurve = .continuous
-      outerGlassView.layer.cornerRadius = 20
+      outerGlassView.layer.cornerRadius = 21
     }
-    activePillView.backgroundColor = isDark
-      ? UIColor.white.withAlphaComponent(0.14)
-      : UIColor.black.withAlphaComponent(0.07)
+    underlineView.backgroundColor = accentColor
   }
 
   private func rebuildButtons() {
@@ -1159,7 +856,7 @@ private final class NativeGlassTabStripView: UIView {
     for (idx, text) in labels.enumerated() {
       let btn = UIButton(type: .system)
       var cfg = UIButton.Configuration.plain()
-      cfg.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12)
+      cfg.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 11, bottom: 8, trailing: 11)
       cfg.title = text
       btn.configuration = cfg
       btn.tag = idx
@@ -1170,52 +867,51 @@ private final class NativeGlassTabStripView: UIView {
     setNeedsLayout()
     layoutIfNeeded()
     updateButtonStyles()
-    positionPill(animated: false)
+    positionUnderline(animated: false)
   }
 
   private func updateButtonStyles() {
     let inactive = isDark
-      ? UIColor.white.withAlphaComponent(0.76)
-      : UIColor.label.withAlphaComponent(0.76)
+      ? UIColor.white.withAlphaComponent(0.84)
+      : UIColor.label.withAlphaComponent(0.82)
     for (idx, btn) in buttons.enumerated() {
       let active = idx == selectedIndex
       var cfg = btn.configuration ?? UIButton.Configuration.plain()
       cfg.baseForegroundColor = active ? accentColor : inactive
       var attr = AttributedString(labels[idx])
-      attr.font = .systemFont(ofSize: 14.5, weight: active ? .semibold : .medium)
+      attr.font = .systemFont(ofSize: 15.0, weight: active ? .semibold : .medium)
       cfg.attributedTitle = attr
       btn.configuration = cfg
     }
   }
 
-  private func positionPill(animated: Bool) {
+  private func positionUnderline(animated: Bool) {
     guard selectedIndex >= 0 && selectedIndex < buttons.count else { return }
     let btn = buttons[selectedIndex]
     let btnFrame = btn.convert(btn.bounds, to: contentHolder)
     guard btnFrame.width > 1, btnFrame.height > 1 else { return }
 
-    let pillH: CGFloat = 31.0
+    let barW = max(btnFrame.width - 22.0, 18.0)
     let target = CGRect(
-      x: btnFrame.minX,
-      y: btnFrame.midY - pillH / 2.0,
-      width: btnFrame.width,
-      height: pillH
+      x: btnFrame.midX - barW / 2.0,
+      y: btnFrame.maxY - 6.0,
+      width: barW,
+      height: 2.5
     )
 
     let updates = {
-      self.activePillView.frame = target
-      self.activePillView.layer.cornerRadius = pillH / 2.0
+      self.underlineView.frame = target
     }
     if animated {
       UIView.animate(
-        withDuration: 0.30,
+        withDuration: 0.28,
         delay: 0,
-        usingSpringWithDamping: 0.78,
-        initialSpringVelocity: 0.6,
+        usingSpringWithDamping: 0.80,
+        initialSpringVelocity: 0.5,
         options: [.allowUserInteraction, .beginFromCurrentState],
         animations: updates
       )
-      scrollView.scrollRectToVisible(target.insetBy(dx: -20, dy: 0), animated: true)
+      scrollView.scrollRectToVisible(btnFrame.insetBy(dx: -24, dy: 0), animated: true)
     } else {
       updates()
     }
@@ -1226,7 +922,7 @@ private final class NativeGlassTabStripView: UIView {
     selectedIndex = idx
     UISelectionFeedbackGenerator().selectionChanged()
     updateButtonStyles()
-    positionPill(animated: true)
+    positionUnderline(animated: true)
     onSelect?(idx)
   }
 }
@@ -1430,7 +1126,9 @@ private final class NativeGlassButtonPlatformView: NSObject, FlutterPlatformView
     }
 
     if let title, !title.isEmpty {
-      config.title = title
+      var attr = AttributedString(title)
+      attr.font = .systemFont(ofSize: 13.0, weight: .medium)
+      config.attributedTitle = attr
     }
     if let symbol, !symbol.isEmpty {
       let symConfig = UIImage.SymbolConfiguration(
@@ -1438,7 +1136,7 @@ private final class NativeGlassButtonPlatformView: NSObject, FlutterPlatformView
         weight: .medium
       )
       config.image = UIImage(systemName: symbol, withConfiguration: symConfig)
-      config.imagePadding = (title != nil && !title!.isEmpty) ? 6 : 0
+      config.imagePadding = (title != nil && !title!.isEmpty) ? 5 : 0
     }
 
     if let fgArgb = (params["foregroundColor"] as? NSNumber)?.intValue {
@@ -1451,9 +1149,9 @@ private final class NativeGlassButtonPlatformView: NSObject, FlutterPlatformView
     config.cornerStyle = .capsule
     config.contentInsets = NSDirectionalEdgeInsets(
       top: 4,
-      leading: (title != nil && !title!.isEmpty) ? 12 : 4,
+      leading: (title != nil && !title!.isEmpty) ? 10 : 4,
       bottom: 4,
-      trailing: (title != nil && !title!.isEmpty) ? 12 : 4
+      trailing: (title != nil && !title!.isEmpty) ? 10 : 4
     )
 
     container.button.configuration = config
@@ -1577,16 +1275,13 @@ private final class NativeSegmentedControlPlatformView: NSObject,
 
     if rebuildItems, let labels = params["labels"] as? [String] {
       let existingCount = segmented.numberOfSegments
-      var same = existingCount == labels.count
-      if same {
+      if existingCount == labels.count {
         for i in 0..<labels.count {
           if segmented.titleForSegment(at: i) != labels[i] {
-            same = false
-            break
+            segmented.setTitle(labels[i], forSegmentAt: i)
           }
         }
-      }
-      if !same {
+      } else {
         segmented.removeAllSegments()
         for (i, label) in labels.enumerated() {
           segmented.insertSegment(withTitle: label, at: i, animated: false)

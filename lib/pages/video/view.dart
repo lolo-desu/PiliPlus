@@ -1107,58 +1107,79 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             left: 0,
             right: 0,
             height: kToolbarHeight,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 42,
-                  height: 34,
-                  child: IconButton(
-                    tooltip: '返回',
-                    icon: const Icon(
-                      FontAwesomeIcons.arrowLeft,
-                      size: 15,
-                      color: Colors.white,
-                      shadows: [
-                        Shadow(
-                          blurRadius: 1.5,
-                          color: Colors.black,
-                        ),
-                      ],
-                    ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  NativeIOSGlassButton(
+                    symbol: 'chevron.left',
+                    size: 36,
+                    symbolSize: 16,
+                    style: NativeIOSButtonStyle.clear,
+                    foregroundColor: Colors.white,
                     onPressed: Get.back,
-                  ),
-                ),
-                SizedBox(
-                  width: 42,
-                  height: 34,
-                  child: IconButton(
-                    tooltip: '返回主页',
-                    icon: const Icon(
-                      FontAwesomeIcons.house,
-                      size: 15,
-                      color: Colors.white,
-                      shadows: [
-                        Shadow(
-                          blurRadius: 1.5,
-                          color: Colors.black,
+                    fallback: SizedBox(
+                      width: 42,
+                      height: 34,
+                      child: IconButton(
+                        tooltip: '返回',
+                        icon: const Icon(
+                          FontAwesomeIcons.arrowLeft,
+                          size: 15,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(
+                              blurRadius: 1.5,
+                              color: Colors.black,
+                            ),
+                          ],
                         ),
-                      ],
+                        onPressed: Get.back,
+                      ),
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  NativeIOSGlassButton(
+                    symbol: 'house.fill',
+                    size: 36,
+                    symbolSize: 15,
+                    style: NativeIOSButtonStyle.clear,
+                    foregroundColor: Colors.white,
                     onPressed:
                         videoDetailController.plPlayerController.onCloseAll,
-                  ),
-                ),
-                const Spacer(),
-                _moreBtn(
-                  Colors.white,
-                  shadows: const [
-                    Shadow(
-                      blurRadius: 1.5,
-                      color: Colors.black,
+                    fallback: SizedBox(
+                      width: 42,
+                      height: 34,
+                      child: IconButton(
+                        tooltip: '返回主页',
+                        icon: const Icon(
+                          FontAwesomeIcons.house,
+                          size: 15,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(
+                              blurRadius: 1.5,
+                              color: Colors.black,
+                            ),
+                          ],
+                        ),
+                        onPressed:
+                            videoDetailController.plPlayerController.onCloseAll,
+                      ),
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const Spacer(),
+                  _moreBtn(
+                    Colors.white,
+                    shadows: const [
+                      Shadow(
+                        blurRadius: 1.5,
+                        color: Colors.black,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           Positioned(
@@ -1172,51 +1193,112 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   });
 
-  Widget _moreBtn(Color color, {List<Shadow>? shadows}) => PopupMenuButton(
-    icon: Icon(
-      size: 22,
-      Icons.more_vert,
-      color: color,
-      shadows: shadows,
-    ),
-    itemBuilder: (BuildContext context) => <PopupMenuEntry>[
-      PopupMenuItem(
-        onTap: introController.viewLater,
-        child: const Text('稍后再看'),
+  Widget _moreBtn(Color color, {List<Shadow>? shadows}) {
+    final fallback = PopupMenuButton(
+      icon: Icon(
+        size: 22,
+        Icons.more_vert,
+        color: color,
+        shadows: shadows,
+      ),
+      itemBuilder: (BuildContext context) => <PopupMenuEntry>[
+        PopupMenuItem(
+          onTap: introController.viewLater,
+          child: const Text('稍后再看'),
+        ),
+        if (videoDetailController.epId == null)
+          PopupMenuItem(
+            onTap: () => videoDetailController.showNoteList(context),
+            child: const Text('查看笔记'),
+          ),
+        if (!videoDetailController.isFileSource)
+          PopupMenuItem(
+            onTap: () => videoDetailController.onDownload(this.context),
+            child: const Text('缓存视频'),
+          ),
+        if (videoDetailController.cover.value.isNotEmpty)
+          PopupMenuItem(
+            onTap: () =>
+                ImageUtils.downloadImg([videoDetailController.cover.value]),
+            child: const Text('保存封面'),
+          ),
+        if (!videoDetailController.isFileSource && videoDetailController.isUgc)
+          PopupMenuItem(
+            onTap: videoDetailController.toAudioPage,
+            child: const Text('听音频'),
+          ),
+        PopupMenuItem(
+          onTap: () {
+            if (!Accounts.main.isLogin) {
+              SmartDialog.showToast('账号未登录');
+            } else {
+              PageUtils.reportVideo(videoDetailController.aid);
+            }
+          },
+          child: const Text('举报'),
+        ),
+      ],
+    );
+    if (!NativeIOSGlass.isIOS) return fallback;
+
+    final entries = <(NativeIOSMenuItem, VoidCallback)>[
+      (
+        const NativeIOSMenuItem(title: '稍后再看', symbol: 'clock'),
+        introController.viewLater,
       ),
       if (videoDetailController.epId == null)
-        PopupMenuItem(
-          onTap: () => videoDetailController.showNoteList(context),
-          child: const Text('查看笔记'),
+        (
+          const NativeIOSMenuItem(title: '查看笔记', symbol: 'note.text'),
+          () => videoDetailController.showNoteList(context),
         ),
       if (!videoDetailController.isFileSource)
-        PopupMenuItem(
-          onTap: () => videoDetailController.onDownload(this.context),
-          child: const Text('缓存视频'),
+        (
+          const NativeIOSMenuItem(title: '缓存视频', symbol: 'arrow.down.circle'),
+          () => videoDetailController.onDownload(context),
         ),
       if (videoDetailController.cover.value.isNotEmpty)
-        PopupMenuItem(
-          onTap: () =>
-              ImageUtils.downloadImg([videoDetailController.cover.value]),
-          child: const Text('保存封面'),
+        (
+          const NativeIOSMenuItem(title: '保存封面', symbol: 'photo'),
+          () => ImageUtils.downloadImg([videoDetailController.cover.value]),
         ),
       if (!videoDetailController.isFileSource && videoDetailController.isUgc)
-        PopupMenuItem(
-          onTap: videoDetailController.toAudioPage,
-          child: const Text('听音频'),
+        (
+          const NativeIOSMenuItem(title: '听音频', symbol: 'headphones'),
+          videoDetailController.toAudioPage,
         ),
-      PopupMenuItem(
-        onTap: () {
+      (
+        const NativeIOSMenuItem(
+          title: '举报',
+          symbol: 'exclamationmark.bubble',
+          destructive: true,
+        ),
+        () {
           if (!Accounts.main.isLogin) {
             SmartDialog.showToast('账号未登录');
           } else {
             PageUtils.reportVideo(videoDetailController.aid);
           }
         },
-        child: const Text('举报'),
       ),
-    ],
-  );
+    ];
+
+    return NativeIOSGlassButton(
+      symbol: 'ellipsis',
+      size: 36,
+      symbolSize: 16,
+      style: color == Colors.white
+          ? NativeIOSButtonStyle.clear
+          : NativeIOSButtonStyle.glass,
+      foregroundColor: color,
+      menuItems: [for (final e in entries) e.$1],
+      onMenuSelected: (idx) {
+        if (idx >= 0 && idx < entries.length) {
+          entries[idx].$2();
+        }
+      },
+      fallback: fallback,
+    );
+  }
 
   Widget plPlayer({
     required double width,
@@ -1334,9 +1416,24 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       );
     }
 
+    void animToTop(int value) {
+      if (onTap != null) {
+        onTap();
+        return;
+      }
+      String text = tabs[value];
+      if (videoDetailController.isFileSource ||
+          text == '简介' ||
+          text == '相关视频') {
+        videoDetailController.introScrollCtr?.animToTop();
+      } else if (text.startsWith('评论')) {
+        _videoReplyController.animateToTop();
+      }
+    }
+
     Widget tabBar() {
       final flag = !needIndicator || tabs.length == 1;
-      return TabBar(
+      final flutterTabBar = TabBar(
         padding: .zero,
         dividerHeight: 0,
         labelPadding: .zero,
@@ -1348,25 +1445,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             TabBarTheme.of(context).labelStyle?.copyWith(fontSize: 13) ??
             const TextStyle(fontSize: 13),
         onTap: (value) {
-          void animToTop() {
-            if (onTap != null) {
-              onTap();
-              return;
-            }
-            String text = tabs[value];
-            if (videoDetailController.isFileSource ||
-                text == '简介' ||
-                text == '相关视频') {
-              videoDetailController.introScrollCtr?.animToTop();
-            } else if (text.startsWith('评论')) {
-              _videoReplyController.animateToTop();
-            }
-          }
-
           if (flag) {
-            animToTop();
+            animToTop(value);
           } else if (!videoDetailController.tabCtr.indexIsChanging) {
-            animToTop();
+            animToTop(value);
           }
         },
         tabs: tabs.map((text) {
@@ -1388,20 +1470,37 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           }
         }).toList(),
       );
+
+      if (!NativeIOSGlass.isIOS || flag) {
+        return flutterTabBar;
+      }
+
+      return Obx(() {
+        final count = _videoReplyController.count.value;
+        final labels = tabs.map((text) {
+          if (text == '评论') {
+            return '评论${count == -1 ? '' : ' ${NumUtils.numFormat(count)}'}';
+          }
+          return text;
+        }).toList();
+        return NativeIOSSegmentedTabBar(
+          labels: labels,
+          controller: videoDetailController.tabCtr,
+          height: 34,
+          onTap: (value) {
+            if (!videoDetailController.tabCtr.indexIsChanging) {
+              animToTop(value);
+            }
+          },
+          fallback: flutterTabBar,
+        );
+      });
     }
 
-    final glass = LiquidGlassTheme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: glass.hairlineColor,
-            width: 0.6,
-          ),
-        ),
-      ),
-      child: SizedBox(
-        height: 45,
+    return SizedBox(
+      height: 48,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: [
             if (tabs.isEmpty)
@@ -1411,61 +1510,88 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 child: Align(
                   alignment: .centerLeft,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 96.0 * tabs.length),
+                    constraints: BoxConstraints(
+                      maxWidth: NativeIOSGlass.isIOS
+                          ? 106.0 * tabs.length
+                          : 96.0 * tabs.length,
+                    ),
                     child: tabBar(),
                   ),
                 ),
               ),
-            LiquidGlassPill(
-              variant: LiquidGlassVariant.subtle,
-              enableBlur: false,
-              showShadow: false,
-              height: 30,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              onTap: videoDetailController.showShootDanmakuSheet,
-              child: Center(
-                child: Text(
-                  '发弹幕',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: colorScheme.onSurfaceVariant,
+            const SizedBox(width: 8),
+            NativeIOSGlassButton(
+              symbol: 'bubble.left',
+              title: '发弹幕',
+              width: 90,
+              size: 34,
+              symbolSize: 13,
+              style: NativeIOSButtonStyle.glass,
+              onPressed: videoDetailController.showShootDanmakuSheet,
+              fallback: LiquidGlassPill(
+                variant: LiquidGlassVariant.subtle,
+                enableBlur: false,
+                showShadow: false,
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                onTap: videoDetailController.showShootDanmakuSheet,
+                child: Center(
+                  child: Text(
+                    '发弹幕',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 4),
-            SizedBox.square(
-              dimension: 38,
-              child: Obx(
-                () {
-                  final ctr = videoDetailController.plPlayerController;
-                  final enableShowDanmaku = ctr.enableShowDanmaku.value;
-                  return IconButton(
-                    onPressed: () {
-                      final newVal = !enableShowDanmaku;
-                      ctr.enableShowDanmaku.value = newVal;
-                      if (!ctr.tempPlayerConf) {
-                        GStorage.setting.put(
-                          SettingBoxKey.enableShowDanmaku,
-                          newVal,
-                        );
-                      }
-                    },
-                    icon: Icon(
-                      size: 22,
-                      enableShowDanmaku
-                          ? CustomIcons.dm_on
-                          : CustomIcons.dm_off,
-                      color: enableShowDanmaku
-                          ? colorScheme.secondary
-                          : colorScheme.outline,
+            const SizedBox(width: 8),
+            Obx(
+              () {
+                final ctr = videoDetailController.plPlayerController;
+                final enableShowDanmaku = ctr.enableShowDanmaku.value;
+                void toggleDanmaku() {
+                  final newVal = !enableShowDanmaku;
+                  ctr.enableShowDanmaku.value = newVal;
+                  if (!ctr.tempPlayerConf) {
+                    GStorage.setting.put(
+                      SettingBoxKey.enableShowDanmaku,
+                      newVal,
+                    );
+                  }
+                }
+
+                return NativeIOSGlassButton(
+                  symbol: enableShowDanmaku
+                      ? 'captions.bubble.fill'
+                      : 'captions.bubble',
+                  size: 34,
+                  symbolSize: 15,
+                  style: NativeIOSButtonStyle.glass,
+                  foregroundColor: enableShowDanmaku
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                  onPressed: toggleDanmaku,
+                  fallback: SizedBox.square(
+                    dimension: 38,
+                    child: IconButton(
+                      onPressed: toggleDanmaku,
+                      icon: Icon(
+                        size: 22,
+                        enableShowDanmaku
+                            ? CustomIcons.dm_on
+                            : CustomIcons.dm_off,
+                        color: enableShowDanmaku
+                            ? colorScheme.secondary
+                            : colorScheme.outline,
+                      ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
-            const SizedBox(width: 14),
           ],
         ),
       ),

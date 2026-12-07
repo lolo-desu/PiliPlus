@@ -4,7 +4,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoPageTransitionsBuilder, CupertinoThemeData;
+    show CupertinoIcons, CupertinoPageTransitionsBuilder, CupertinoThemeData;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
 import 'package:material_ui/material_ui.dart';
 
@@ -112,6 +112,27 @@ abstract final class ThemeUtils {
         thickness: 0.55,
         space: 1,
       ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) {
+          if (!NativeIOSGlass.isIOS) {
+            return const Icon(CupertinoIcons.back, size: 22);
+          }
+          return LiquidGlassSurface(
+            variant: LiquidGlassVariant.regular,
+            isCapsule: true,
+            width: 36,
+            height: 36,
+            showShadow: false,
+            child: Center(
+              child: Icon(
+                CupertinoIcons.back,
+                size: 19,
+                color: ColorScheme.of(context).onSurface,
+              ),
+            ),
+          );
+        },
+      ),
       appBarTheme: AppBarTheme(
         elevation: 0,
         titleSpacing: 0,
@@ -135,11 +156,12 @@ abstract final class ThemeUtils {
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         indicatorSize: TabBarIndicatorSize.tab,
         indicator: LiquidGlassTabIndicator(
-          fillColor: glass.pillActiveColor,
-          borderColor: glass.pillActiveBorderColor,
-          shadowColor: isDark
-              ? const Color(0x36000000)
-              : const Color(0x16000000),
+          fillColor: harmonizedScheme.primary.withValues(
+            alpha: isDark ? 0.22 : 0.12,
+          ),
+          borderColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          insets: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         ),
         labelColor: harmonizedScheme.primary,
         unselectedLabelColor: harmonizedScheme.onSurfaceVariant,
@@ -355,20 +377,13 @@ abstract final class ThemeUtils {
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        elevation: 0,
-        focusElevation: 0,
-        hoverElevation: 0,
+        elevation: 2,
+        focusElevation: 2,
+        hoverElevation: 2,
         highlightElevation: 0,
-        backgroundColor: glass.prominent.reducedFillColor,
-        foregroundColor: harmonizedScheme.primary,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: glass.prominent.rimHighlightColor.withValues(
-              alpha: isDark ? 0.30 : 0.85,
-            ),
-            width: 0.9,
-          ),
-        ),
+        backgroundColor: harmonizedScheme.primary,
+        foregroundColor: harmonizedScheme.onPrimary,
+        shape: const CircleBorder(),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -472,7 +487,8 @@ abstract final class ThemeUtils {
         color: oledGlass.regular.reducedFillColor,
       ),
       floatingActionButtonTheme: theme.floatingActionButtonTheme.copyWith(
-        backgroundColor: oledGlass.prominent.reducedFillColor,
+        backgroundColor: darkenedScheme.primary,
+        foregroundColor: darkenedScheme.onPrimary,
       ),
     );
   }
