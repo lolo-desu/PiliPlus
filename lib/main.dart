@@ -295,6 +295,9 @@ class MyApp extends StatelessWidget {
     final (light, dark) = getAllTheme();
     return GetMaterialApp(
       title: Constants.appName,
+      debugShowCheckedModeBanner: !const bool.fromEnvironment(
+        'SIM_DEMO_SCRIPT',
+      ),
       theme: light,
       darkTheme: dark,
       themeMode: ThemeUtils.themeMode = Pref.themeMode,

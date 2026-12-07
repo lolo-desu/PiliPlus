@@ -1,12 +1,35 @@
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
-import 'package:flutter/foundation.dart' show Factory, kIsWeb;
+import 'package:flutter/foundation.dart' show Factory, ValueListenable, kIsWeb;
 import 'package:flutter/gestures.dart'
     show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// Broadcasts whether an enclosing zoom route transition or interactive 2D
+/// dismiss gesture is currently animating (`ClipRRect` / `Transform.scale`).
+///
+/// While `true`, native iOS `UiKitView` glass surfaces temporarily swap to
+/// visually matched pure-Flutter translucent chrome so CoreAnimation / Impeller
+/// never applies offscreen `CALayer` clip/opacity/scale mutators over live
+/// `UIVisualEffectView(effect: UIGlassEffect)` backing stores (which causes
+/// solid black rectangular blocks on iOS 26).
+class LiquidGlassRouteTransitionScope
+    extends InheritedNotifier<ValueListenable<bool>> {
+  const LiquidGlassRouteTransitionScope({
+    super.key,
+    required ValueListenable<bool> isTransitioning,
+    required super.child,
+  }) : super(notifier: isTransitioning);
+
+  static bool isTransitioningOf(BuildContext context) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<LiquidGlassRouteTransitionScope>();
+    return scope?.notifier?.value ?? false;
+  }
+}
 
 const _eagerPlatformViewGestures = <Factory<OneSequenceGestureRecognizer>>{
   Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
@@ -419,7 +442,7 @@ class _NativeIOSGlassButtonState extends State<NativeIOSGlassButton> {
     NativeIOSButtonStyle.prominentClear => 'prominentClear',
   };
 
-  static const double _shadowBleed = 10.0;
+  static const double _shadowBleed = 4.0;
 
   Map<String, dynamic> _buildParams(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -473,6 +496,29 @@ class _NativeIOSGlassButtonState extends State<NativeIOSGlassButton> {
     if (!NativeIOSGlass.isIOS) return widget.fallback;
     final w = widget.width ?? widget.size;
     final h = widget.size;
+    if (LiquidGlassRouteTransitionScope.isTransitioningOf(context)) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final fillColor = isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : Colors.white.withValues(alpha: 0.72);
+      final borderColor = isDark
+          ? Colors.white.withValues(alpha: 0.22)
+          : Colors.black.withValues(alpha: 0.08);
+      return SizedBox(
+        width: w,
+        height: h,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: fillColor,
+            borderRadius: BorderRadius.circular(h / 2),
+            border: Border.all(color: borderColor, width: 0.6),
+          ),
+          child: Center(
+            child: IgnorePointer(child: widget.fallback),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       width: w,
       height: h,
@@ -579,6 +625,65 @@ class _NativeIOSSegmentedControlState extends State<NativeIOSSegmentedControl> {
   @override
   Widget build(BuildContext context) {
     if (!NativeIOSGlass.isIOS) return widget.fallback;
+    if (LiquidGlassRouteTransitionScope.isTransitioningOf(context)) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final trackColor = isDark
+          ? Colors.white.withValues(alpha: 0.11)
+          : Colors.black.withValues(alpha: 0.06);
+      final pillColor = isDark
+          ? Colors.white.withValues(alpha: 0.24)
+          : Colors.white.withValues(alpha: 0.92);
+      final textColor = isDark ? Colors.white : const Color(0xFF1C1C1E);
+      final mutedColor = isDark
+          ? Colors.white.withValues(alpha: 0.72)
+          : const Color(0xFF3C3C43).withValues(alpha: 0.78);
+      return SizedBox(
+        width: double.infinity,
+        height: widget.height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: trackColor,
+            borderRadius: BorderRadius.circular(widget.height / 2),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(2.5),
+            child: Row(
+              children: [
+                for (int i = 0; i < widget.labels.length; i++)
+                  Expanded(
+                    child: DecoratedBox(
+                      decoration: i == widget.selectedIndex
+                          ? BoxDecoration(
+                              color: pillColor,
+                              borderRadius: BorderRadius.circular(
+                                (widget.height - 5) / 2,
+                              ),
+                            )
+                          : const BoxDecoration(),
+                      child: Center(
+                        child: Text(
+                          widget.labels[i],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: i == widget.selectedIndex
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: i == widget.selectedIndex
+                                ? textColor
+                                : mutedColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       width: double.infinity,
       height: widget.height,
@@ -780,7 +885,10 @@ class _NativeIOSGlassTabStripState extends State<NativeIOSGlassTabStrip> {
 
   @override
   Widget build(BuildContext context) {
-    if (!NativeIOSGlass.isIOS) return widget.fallback;
+    if (!NativeIOSGlass.isIOS ||
+        LiquidGlassRouteTransitionScope.isTransitioningOf(context)) {
+      return widget.fallback;
+    }
     return SizedBox(
       width: double.infinity,
       height: widget.height,

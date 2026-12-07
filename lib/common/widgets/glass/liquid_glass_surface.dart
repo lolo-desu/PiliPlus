@@ -104,8 +104,13 @@ class _LiquidGlassSurfaceState extends State<LiquidGlassSurface> {
     }
 
     Widget surface;
+    final isRouteTransitioning =
+        LiquidGlassRouteTransitionScope.isTransitioningOf(context);
     final useNativeIOSGlass =
-        NativeIOSGlass.isIOS && widget.enableBlur && !reduceTransparency;
+        NativeIOSGlass.isIOS &&
+        widget.enableBlur &&
+        !reduceTransparency &&
+        !isRouteTransitioning;
 
     if (useNativeIOSGlass) {
       // Genuine Apple iOS 26/27 native UIGlassEffect (UIVisualEffectView +

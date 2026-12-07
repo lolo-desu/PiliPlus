@@ -1,6 +1,5 @@
 import 'dart:io' show Platform;
 import 'dart:math';
-import 'dart:ui' show ImageFilter;
 
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -492,7 +491,16 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   bool removeAppBar(bool isFullScreen) =>
       PlatformUtils.isDesktop ||
       videoDetailController.removeSafeArea ||
+      (NativeIOSGlass.isIOS && isFullScreen) ||
       (isWindowMode && isFullScreen && !isPortrait);
+
+  bool get _usesMiniBiliTopNav =>
+      NativeIOSGlass.isIOS &&
+      isPortrait &&
+      !isFullScreen &&
+      (!videoDetailController.horizontalScreen ||
+          (maxWidth / maxHeight < kScreenRatio &&
+              maxWidth / Style.aspectRatio16x9 < 0.4 * maxHeight));
 
   Widget get childWhenDisabled {
     return Obx(
@@ -506,14 +514,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                     final scrollRatio = videoDetailController.scrollRatio.value;
                     final coverUrl = videoDetailController.cover.value;
                     final videoReady = videoDetailController.videoState.value;
-                    final videoCtr = videoReady
-                        ? videoDetailController
-                              .plPlayerController
-                              .videoController
-                        : null;
                     final brightness = colorScheme.brightness;
                     final isDark = brightness == Brightness.dark;
-                    final isIOSPortrait = NativeIOSGlass.isIOS && isPortrait;
+                    final isIOSPortrait =
+                        NativeIOSGlass.isIOS && isPortrait && !isFullScreen;
                     final Brightness statusBarBrightness;
                     final Brightness statusBarIconBrightness;
                     if (isIOSPortrait) {
@@ -531,132 +535,21 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         : padding.top;
                     Widget? statusBackground;
                     if (isPortrait) {
-                      final Widget ambientBackdrop;
-                      if (scrollRatio >= 0.99) {
-                        ambientBackdrop = ColoredBox(
-                          color: colorScheme.surface,
-                        );
-                      } else {
-                        final Widget staticFallback =
-                            (coverUrl.isNotEmpty && barHeight > 0)
-                            ? ImageFiltered(
-                                imageFilter: ImageFilter.blur(
-                                  sigmaX: 30,
-                                  sigmaY: 30,
-                                  tileMode: TileMode.clamp,
-                                ),
-                                child: Transform.scale(
-                                  scale: 1.15,
-                                  child: NetworkImgLayer(
-                                    src: coverUrl,
-                                    width: maxWidth,
-                                    height: barHeight,
-                                    borderRadius: BorderRadius.zero,
-                                    fadeInDuration: Duration.zero,
-                                    fadeOutDuration: Duration.zero,
-                                  ),
-                                ),
-                              )
-                            : DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: isDark
-                                        ? const [
-                                            Color(0xFF242428),
-                                            Color(0xFF0E0E10),
-                                          ]
-                                        : const [
-                                            Color(0xFFE8ECF2),
-                                            Color(0xFFF2F2F7),
-                                          ],
-                                  ),
-                                ),
-                              );
-
-                        final Widget liveAmbientSource =
-                            (isIOSPortrait &&
-                                videoCtr != null &&
-                                barHeight > 0)
-                            ? ValueListenableBuilder<int?>(
-                                valueListenable: videoCtr.id,
-                                builder: (context, textureId, fallback) {
-                                  if (textureId == null) return fallback!;
-                                  // Real-time GPU mirror of the playing video's top edge
-                                  // bleeding upward behind the status bar & glass orbs.
-                                  return ImageFiltered(
-                                    imageFilter: ImageFilter.blur(
-                                      sigmaX: 32,
-                                      sigmaY: 32,
-                                      tileMode: TileMode.clamp,
-                                    ),
-                                    child: Transform(
-                                      alignment: Alignment.center,
-                                      transform: Matrix4.diagonal3Values(
-                                        1.18,
-                                        -1.35,
-                                        1.0,
-                                      ),
-                                      child: SizedBox(
-                                        width: maxWidth,
-                                        height: barHeight,
-                                        child: FittedBox(
-                                          fit: BoxFit.cover,
-                                          alignment: Alignment.topCenter,
-                                          child: SizedBox(
-                                            width: maxWidth,
-                                            height: videoDetailController
-                                                .minVideoHeight,
-                                            child: Texture(
-                                              textureId: textureId,
-                                              filterQuality: FilterQuality.low,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: staticFallback,
-                              )
-                            : staticFallback;
-
-                        ambientBackdrop = Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            liveAmbientSource,
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: isDark
-                                      ? const [
-                                          Color(0x52000000),
-                                          Color(0x2E000000),
-                                          Color(0x10000000),
-                                        ]
-                                      : const [
-                                          Color(0x64F2F2F7),
-                                          Color(0x42F2F2F7),
-                                          Color(0x1CF2F2F7),
-                                        ],
-                                ),
-                              ),
-                            ),
-                            if (scrollRatio > 0)
-                              ColoredBox(
-                                color: colorScheme.surface.withValues(
-                                  alpha: scrollRatio,
-                                ),
-                              ),
-                          ],
-                        );
-                      }
+                      final Widget ambientBackdrop = ClipRect(
+                        child: LiveVideoAmbientBackdrop(
+                          plPlayerController:
+                              videoDetailController.plPlayerController,
+                          coverUrl: coverUrl,
+                          isDark: isDark,
+                          surfaceColor: colorScheme.surface,
+                          scrollRatio: scrollRatio,
+                          videoReady: videoReady,
+                        ),
+                      );
                       if (isIOSPortrait) {
                         statusBackground = Stack(
                           fit: StackFit.expand,
+                          clipBehavior: Clip.none,
                           children: [
                             ambientBackdrop,
                             Positioned(
@@ -678,6 +571,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           ? Colors.black
                           : colorScheme.surface,
                       background: statusBackground,
+                      clipBackground: !isIOSPortrait,
                       brightness: brightness,
                       statusBarBrightness: statusBarBrightness,
                       statusBarIconBrightness: statusBarIconBrightness,
@@ -946,7 +840,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             ),
           );
         }),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         NativeIOSGlassButton(
           symbol: 'ellipsis',
           size: 40,
@@ -1464,7 +1358,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (!videoDetailController.autoPlay) {
       return Stack(
         children: [
-          if (!(NativeIOSGlass.isIOS && isPortrait && !isFullScreen))
+          if (!_usesMiniBiliTopNav)
             Positioned(
               top: 0,
               left: 0,
@@ -1690,7 +1584,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               introController: introController,
               headerControl: HeaderControl(
                 key: videoDetailController.headerCtrKey,
-                isPortrait: isPortrait,
+                isPortrait: _usesMiniBiliTopNav,
                 controller: videoDetailController.plPlayerController,
                 videoDetailCtr: videoDetailController,
                 heroTag: heroTag,
@@ -1761,13 +1655,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         final fullScreen = isFullScreen;
         final locked =
             videoDetailController.plPlayerController.controlsLock.value;
+        final topBarH = padding.top + 48.0;
         return LiquidGlassDismissiblePage(
           enabled:
               isPortrait &&
               !fullScreen &&
               !videoDetailController.plPlayerController.isPipMode &&
               !locked,
-          topPullBand: padding.top + 56.0,
+          topPullBand: topBarH,
+          videoBottom: topBarH + videoDetailController.minVideoHeight,
+          canSwipeRightFromBody: () => videoDetailController.tabCtr.index == 0,
+          canPullDownFromBody: () =>
+              !videoDetailController.scrollCtr.hasClients ||
+              videoDetailController.scrollCtr.offset <= 2.0,
           onDismiss: Get.back,
           child: pageBody,
         );
@@ -2009,29 +1909,58 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
         plPlayer(width: width, height: height),
 
+        // Keep exact cached card cover visible over the black player canvas
+        // until media_kit decodes its first real video frame (or until user
+        // taps Play when autoPlay == false), eliminating black flashes during
+        // the card-to-page zoom transition.
         Obx(() {
-          if (!videoDetailController.autoPlay) {
-            return Positioned.fill(
-              child: GestureDetector(
-                onTap: handlePlay,
-                behavior: .opaque,
-                child: Obx(
-                  () => NetworkImgLayer(
-                    type: .emote,
-                    quality: 60,
-                    src: videoDetailController.cover.value,
-                    width: width,
-                    height: height,
-                    cacheWidth: true,
-                    getPlaceHolder: () => Center(
-                      child: Image.asset(Assets.loading),
-                    ),
-                  ),
-                ),
+          final cover = videoDetailController.cover.value;
+          final autoPlay = videoDetailController.autoPlay;
+          final videoReady = videoDetailController.videoState.value;
+          final videoCtr = videoReady
+              ? videoDetailController.plPlayerController.videoController
+              : null;
+
+          Widget buildCover({bool interactive = false}) {
+            if (cover.isEmpty) return const SizedBox.shrink();
+            final img = NetworkImgLayer(
+              src: cover,
+              width: width,
+              height: height,
+              borderRadius: BorderRadius.zero,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
+              getPlaceHolder: () => Center(
+                child: Image.asset(Assets.loading),
               ),
             );
+            return Positioned.fill(
+              child: interactive
+                  ? GestureDetector(
+                      onTap: handlePlay,
+                      behavior: .opaque,
+                      child: img,
+                    )
+                  : IgnorePointer(child: img),
+            );
           }
-          return const SizedBox.shrink();
+
+          if (!autoPlay) {
+            return buildCover(interactive: true);
+          }
+          if (videoCtr == null) {
+            return buildCover();
+          }
+          return ValueListenableBuilder<Rect?>(
+            valueListenable: videoCtr.rect,
+            builder: (context, rect, child) {
+              final hasFrame =
+                  rect != null && rect.width > 1.0 && rect.height > 1.0;
+              if (hasFrame) return const SizedBox.shrink();
+              return child!;
+            },
+            child: buildCover(),
+          );
         }),
         manualPlayerWidget(height),
 

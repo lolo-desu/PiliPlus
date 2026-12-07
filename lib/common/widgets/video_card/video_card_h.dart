@@ -51,8 +51,13 @@ class VideoCardH extends StatelessWidget {
           onLongPress: onLongPress,
           onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
           onTap: () {
-            LiquidGlassZoomOrigin.setFromContext(context);
-            (onTap ?? () => pushVideoH(videoItem))();
+            final origin = LiquidGlassZoomOrigin.capture(
+              context,
+              coverUrl: videoItem.cover,
+              title: videoItem.title,
+              cardRadius: 14.0,
+            );
+            (onTap ?? () => pushVideoH(videoItem, zoomOrigin: origin))();
           },
           child: Row(
             crossAxisAlignment: .start,
@@ -218,7 +223,10 @@ class VideoCardH extends StatelessWidget {
   }
 }
 
-Future<void> pushVideoH(HorizontalVideoModel videoItem) async {
+Future<void> pushVideoH(
+  HorizontalVideoModel videoItem, {
+  LiquidGlassZoomOriginData? zoomOrigin,
+}) async {
   if (videoItem.isPugv ?? false) {
     PageUtils.viewPugv(seasonId: videoItem.seasonId);
     return;
@@ -255,6 +263,7 @@ Future<void> pushVideoH(HorizontalVideoModel videoItem) async {
       cover: videoItem.cover,
       title: videoItem.title,
       dimension: dimension,
+      zoomOrigin: zoomOrigin,
     );
   }
 }

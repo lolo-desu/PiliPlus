@@ -554,6 +554,7 @@ abstract final class PageUtils {
     Dimension? dimension,
     int? rootRpId,
     int? secondRpId,
+    LiquidGlassZoomOriginData? zoomOrigin,
   }) {
     final arguments = {
       'aid': aid ?? IdUtils.bv2av(bvid!),
@@ -576,6 +577,7 @@ abstract final class PageUtils {
       final route = LiquidGlassZoomPageRoute<void>(
         routeName: '/videoV',
         settings: RouteSettings(name: '/videoV', arguments: arguments),
+        zoomOrigin: zoomOrigin,
         page: () => const VideoDetailPageV(),
       );
       return off

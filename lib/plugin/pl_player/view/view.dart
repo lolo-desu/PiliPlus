@@ -275,6 +275,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       duration: const Duration(milliseconds: 100),
     );
     videoController = plPlayerController.videoController!;
+    plPlayerController.activeVideoRepaintKey = _videoKey;
 
     if (PlatformUtils.isMobile) {
       Future.microtask(() {
@@ -387,6 +388,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
   @override
   void dispose() {
+    if (identical(plPlayerController.activeVideoRepaintKey, _videoKey)) {
+      plPlayerController.activeVideoRepaintKey = null;
+    }
     removeObserverMobile(this);
     _danmakuListener?.cancel();
     _tapGestureRecognizer.dispose();
@@ -1585,22 +1589,32 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          AppBarAni(
-                            isTop: true,
-                            controller: _animationController,
-                            isFullScreen: isFullScreen,
-                            removeSafeArea: plPlayerController.removeSafeArea,
-                            child: plPlayerController.isDesktopPip
-                                ? GestureDetector(
-                                    behavior: HitTestBehavior.translucent,
-                                    onPanStart: (_) => WindowController
-                                        .instance
-                                        .window
-                                        ?.startDragging(),
-                                    child: widget.headerControl,
-                                  )
-                                : widget.headerControl,
-                          ),
+                          if (NativeIOSGlass.isIOS &&
+                              !isFullScreen &&
+                              widget.videoDetailController != null &&
+                              MediaQuery.sizeOf(context).height >=
+                                  MediaQuery.sizeOf(context).width)
+                            Offstage(
+                              offstage: true,
+                              child: widget.headerControl,
+                            )
+                          else
+                            AppBarAni(
+                              isTop: true,
+                              controller: _animationController,
+                              isFullScreen: isFullScreen,
+                              removeSafeArea: plPlayerController.removeSafeArea,
+                              child: plPlayerController.isDesktopPip
+                                  ? GestureDetector(
+                                      behavior: HitTestBehavior.translucent,
+                                      onPanStart: (_) => WindowController
+                                          .instance
+                                          .window
+                                          ?.startDragging(),
+                                      child: widget.headerControl,
+                                    )
+                                  : widget.headerControl,
+                            ),
                           AppBarAni(
                             isTop: false,
                             controller: _animationController,

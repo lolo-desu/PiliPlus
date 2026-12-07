@@ -130,6 +130,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   final RxBool isFullScreen = false.obs;
   bool isLive = false;
 
+  /// Active video `RepaintBoundary` key registered by [PLVideoPlayer] so the
+  /// iOS ambient reflection header can sample live video colors in real time.
+  GlobalKey? activeVideoRepaintKey;
+
   bool _isVertical = false;
 
   final Rx<VideoFitType> videoFit = Rx(.contain);

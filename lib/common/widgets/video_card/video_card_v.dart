@@ -31,7 +31,7 @@ class VideoCardV extends StatelessWidget {
     this.onRemove,
   });
 
-  Future<void> onPushDetail() async {
+  Future<void> onPushDetail([LiquidGlassZoomOriginData? zoomOrigin]) async {
     switch (videoItem.goto) {
       case 'bangumi':
         PageUtils.viewPgc(epId: videoItem.param!);
@@ -62,6 +62,7 @@ class VideoCardV extends StatelessWidget {
             title: videoItem.title,
             isVertical: isVertical,
             dimension: dimension,
+            zoomOrigin: zoomOrigin,
           );
         }
         break;
@@ -87,15 +88,34 @@ class VideoCardV extends StatelessWidget {
       cover: videoItem.cover,
       bvid: videoItem.bvid,
     );
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        LiquidGlassCard(
-          borderRadius: const .all(.circular(16)),
-          onTap: () {
-            LiquidGlassZoomOrigin.setFromContext(context);
-            onPushDetail();
-          },
+    final cardKey = videoItem;
+    return ValueListenableBuilder<Object?>(
+      valueListenable: LiquidGlassZoomOrigin.activeHiddenCardKey,
+      builder: (context, hiddenKey, child) {
+        final hidden = identical(hiddenKey, cardKey);
+        return Visibility(
+          visible: !hidden,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: child!,
+        );
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          LiquidGlassCard(
+            borderRadius: const .all(.circular(16)),
+            onTap: () {
+              final origin = LiquidGlassZoomOrigin.capture(
+                context,
+                coverUrl: videoItem.cover,
+                title: videoItem.title,
+                cardRadius: 16.0,
+                cardKey: cardKey,
+              );
+              onPushDetail(origin);
+            },
           onLongPress: onLongPress,
           onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
           child: Column(
@@ -148,6 +168,7 @@ class VideoCardV extends StatelessWidget {
             ),
           ),
       ],
+      ),
     );
   }
 

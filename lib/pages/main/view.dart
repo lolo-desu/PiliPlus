@@ -19,6 +19,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/sim_demo_driver.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -56,7 +57,9 @@ class _MainAppState extends PopScopeState<MainApp>
     if (!Platform.isMacOS) {
       PiliScheme.init();
     }
-    if (const bool.fromEnvironment('SIM_SMOKE_OPEN_VIDEO')) {
+    if (const bool.fromEnvironment('SIM_DEMO_SCRIPT')) {
+      SimDemoDriver.startIfEnabled();
+    } else if (const bool.fromEnvironment('SIM_SMOKE_OPEN_VIDEO')) {
       Future<void>.delayed(const Duration(seconds: 11), () {
         if (!mounted) return;
         PageUtils.toVideoPage(

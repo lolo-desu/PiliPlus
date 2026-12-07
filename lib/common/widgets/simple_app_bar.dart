@@ -11,6 +11,7 @@ class SimpleAppBar extends StatelessWidget {
     this.statusBarIconBrightness = .light,
     this.backgroundColor = Colors.black,
     this.background,
+    this.clipBackground = true,
   });
 
   final double height;
@@ -19,6 +20,7 @@ class SimpleAppBar extends StatelessWidget {
   final Brightness statusBarIconBrightness;
   final Color backgroundColor;
   final Widget? background;
+  final bool clipBackground;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +37,7 @@ class SimpleAppBar extends StatelessWidget {
           ? SizedBox(
               height: height,
               width: .infinity,
-              child: ClipRect(child: background),
+              child: clipBackground ? ClipRect(child: background) : background,
             )
           : ColoredBox(
               color: backgroundColor,

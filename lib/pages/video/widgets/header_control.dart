@@ -1707,58 +1707,90 @@ class HeaderControlState extends State<HeaderControl>
     // On iOS portrait, the dedicated MiniBili ambient glass nav bar sits
     // cleanly above the video (with Back, Danmaku toggle, and native UIMenu
     // for all player settings / PiP / Cast / Audio), so keep the portrait
-    // video canvas 100% uncluttered.
-    if (NativeIOSGlass.isIOS && isPortrait && !isFullScreen) {
-      return const SizedBox.shrink();
+    // video canvas 100% uncluttered. Wrap in Obx so fullscreen toggles update
+    // immediately without stale in-player buttons.
+    if (NativeIOSGlass.isIOS && isPortrait) {
+      return Obx(() {
+        if (!plPlayerController.isFullScreen.value) {
+          return const SizedBox.shrink();
+        }
+        return _buildHeaderContent(
+          context,
+          title: title,
+          btnStyle: btnStyle,
+          btnWidth: btnWidth,
+          btnHeight: btnHeight,
+          isFSOrPip: isFSOrPip,
+          showFSActionItem: showFSActionItem,
+        );
+      });
     }
 
+    return _buildHeaderContent(
+      context,
+      title: title,
+      btnStyle: btnStyle,
+      btnWidth: btnWidth,
+      btnHeight: btnHeight,
+      isFSOrPip: isFSOrPip,
+      showFSActionItem: showFSActionItem,
+    );
+  }
+
+  Widget _buildHeaderContent(
+    BuildContext context, {
+    required Widget? title,
+    required ButtonStyle btnStyle,
+    required double btnWidth,
+    required double btnHeight,
+    required bool isFSOrPip,
+    required bool showFSActionItem,
+  }) {
     return Padding(
       padding: const .symmetric(vertical: 12),
       child: Column(
         mainAxisSize: .min,
         children: [
           PlayerBar(
-            left: (NativeIOSGlass.isIOS && isPortrait && !isFullScreen)
-                ? const SizedBox.shrink()
-                : Row(
-                    mainAxisSize: .min,
-                    children: [
-                      SizedBox(
-                        width: btnWidth,
-                        height: btnHeight,
-                        child: IconButton(
-                          tooltip: '返回',
-                          style: btnStyle,
-                          icon: const Icon(
-                            FontAwesomeIcons.arrowLeft,
-                            size: 15,
-                            color: Colors.white,
-                          ),
-                          onPressed: () =>
-                              plPlayerController.onPopInvokedWithResult(
-                                false,
-                                null,
-                              ),
+            left: Row(
+              mainAxisSize: .min,
+              children: [
+                SizedBox(
+                  width: btnWidth,
+                  height: btnHeight,
+                  child: IconButton(
+                    tooltip: '返回',
+                    style: btnStyle,
+                    icon: const Icon(
+                      FontAwesomeIcons.arrowLeft,
+                      size: 15,
+                      color: Colors.white,
+                    ),
+                    onPressed: () =>
+                        plPlayerController.onPopInvokedWithResult(
+                          false,
+                          null,
                         ),
-                      ),
-                      if (!plPlayerController.isDesktopPip &&
-                          (!isFullScreen || !isPortrait))
-                        SizedBox(
-                          width: btnWidth,
-                          height: btnHeight,
-                          child: IconButton(
-                            tooltip: '返回主页',
-                            style: btnStyle,
-                            icon: const Icon(
-                              FontAwesomeIcons.house,
-                              size: 15,
-                              color: Colors.white,
-                            ),
-                            onPressed: plPlayerController.onCloseAll,
-                          ),
-                        ),
-                    ],
                   ),
+                ),
+                if (!plPlayerController.isDesktopPip &&
+                    (!isFullScreen || !isPortrait))
+                  SizedBox(
+                    width: btnWidth,
+                    height: btnHeight,
+                    child: IconButton(
+                      tooltip: '返回主页',
+                      style: btnStyle,
+                      icon: const Icon(
+                        FontAwesomeIcons.house,
+                        size: 15,
+                        color: Colors.white,
+                      ),
+                      onPressed: plPlayerController.onCloseAll,
+                    ),
+                  ),
+              ],
+            ),
             right: Row(
               mainAxisSize: .min,
               children: [
