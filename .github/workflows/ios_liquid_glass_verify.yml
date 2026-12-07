@@ -22,6 +22,7 @@ jobs:
     name: iOS 26 Simulator Interactive Video Verification
     if: ${{ github.event.inputs.skip_sim != 'true' }}
     runs-on: macos-26-intel
+    timeout-minutes: 35
     steps:
       - name: Select Xcode 26
         run: |
@@ -94,36 +95,10 @@ jobs:
             --wifiBars 3 \
             --cellularBars 4 || true
 
-          record_demo_mode() {
-            local MODE="$1"
-            local VIDEO_FILE="ios_sim_demo_${MODE}.mp4"
-            echo "=== Recording Interactive Demo ($MODE) -> $VIDEO_FILE ==="
-            xcrun simctl terminate "$DEVICE_UDID" "$BUNDLE_ID" || true
-            xcrun simctl ui "$DEVICE_UDID" appearance "$MODE"
-            sleep 1
-
-            xcrun simctl io "$DEVICE_UDID" recordVideo --codec=h264 --force "$VIDEO_FILE" &
-            local REC_PID=$!
-
-            stop_rec() {
-              if kill -0 "$REC_PID" 2>/dev/null; then
-                kill -INT "$REC_PID" 2>/dev/null || true
-                wait "$REC_PID" 2>/dev/null || true
-              fi
-            }
-            trap stop_rec RETURN
-
-            xcrun simctl launch "$DEVICE_UDID" "$BUNDLE_ID"
-            python3 -u .github/scripts/sim_record.py "$DEVICE_UDID" "$MODE"
-
-            stop_rec
-            trap - RETURN
-            ls -lh "$VIDEO_FILE" || true
-          }
-
           # Record Dark Mode first (matching user's MiniBili reference video), then Light Mode
-          record_demo_mode dark
-          record_demo_mode light
+          python3 -u .github/scripts/sim_record.py "$DEVICE_UDID" "$BUNDLE_ID" dark ios_sim_demo_dark.mp4
+          python3 -u .github/scripts/sim_record.py "$DEVICE_UDID" "$BUNDLE_ID" light ios_sim_demo_light.mp4
+          ls -lh ios_sim_demo_*.mp4 ios_sim_*.png || true
 
           echo "=== Checking Simulator Runner logs for Flutter errors ==="
           SIM_LOG=$(xcrun simctl spawn "$DEVICE_UDID" log show --last 5m --style compact --predicate 'process == "Runner"' 2>&1 || true)
