@@ -2,6 +2,7 @@ import 'dart:async' show Completer;
 
 import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:PiliPlus/common/widgets/video_card/video_card_v.dart';
+import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:flutter/gestures.dart'
@@ -15,14 +16,20 @@ import 'package:flutter/gestures.dart'
         PointerUpEvent;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:material_ui/material_ui.dart';
+import 'package:media_kit/media_kit.dart' show Media;
 
 /// Deterministic in-app interactive demo driver for iOS 26 Simulator MP4
 /// video verification (`--dart-define=SIM_DEMO_SCRIPT=true`).
 ///
-/// Exercises real user flows at 60fps (real Home feed video cards, matched-Rect
-/// card-to-page zoom morph, live video playback with real-time ambient top-bar
-/// reflection, clean portrait player controls, comments tab, interactive 2D
-/// left-edge drag-to-dismiss, and center pull-down 2D dismiss).
+/// Exercises real user flows at 60fps:
+/// 1. Real Home feed scroll (blur fade behind Dynamic Island + bottom UITabBar)
+/// 2. Left card tap -> 560ms decoupled card-to-page zoom morph
+/// 3. Live video playback (with local CI H.264 stream fallback if Bilibili CDN
+///    is geo-blocked on US runners) + real-time top-bar ambient reflection
+/// 4. Tap video center to verify ZERO in-player back/header buttons
+/// 5. Comments tab switch & scroll
+/// 6. Slow 2D left-edge interactive drag + mid-drag hold + fly-back into Left Card
+/// 7. Right card tap -> 560ms zoom morph -> center video pull-down 2D dismiss
 abstract final class SimDemoDriver {
   static bool _started = false;
   static int _nextPointer = 9000;
@@ -30,8 +37,6 @@ abstract final class SimDemoDriver {
   static void startIfEnabled() {
     if (!const bool.fromEnvironment('SIM_DEMO_SCRIPT') || _started) return;
     _started = true;
-    // Enable autoplay so real feed videos immediately play & exercise live
-    // real-time ambient top-bar reflection during Simulator video recording.
     GStorage.setting.put(SettingBoxKey.autoPlayEnable, true);
     Future<void>.microtask(_run);
   }
@@ -104,6 +109,33 @@ abstract final class SimDemoDriver {
 
     walk(root);
     return found;
+  }
+
+  static Future<void> _ensureLivePlaybackForDemo() async {
+    try {
+      final ctr = PlPlayerController.instance;
+      final player = ctr?.videoPlayerController;
+      if (player == null) return;
+      // Wait briefly to see if Bilibili CDN stream decoded a real frame
+      for (int i = 0; i < 6; i++) {
+        if (player.state.width > 0 && player.state.playing) {
+          debugPrint('SIM_DEMO: Bilibili live stream playing (${player.state.width}x${player.state.height})');
+          return;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+      // On US CI runners Bilibili CDN often 403s unauthenticated requests;
+      // fall back to the local H.264 test stream served on 127.0.0.1:18765 so
+      // real-time libmpv playback & live ambient top-bar reflection are proved.
+      debugPrint('SIM_DEMO: Opening local CI demo MP4 for real-time ambient test');
+      await player.open(
+        const Media('http://127.0.0.1:18765/demo.mp4'),
+        play: true,
+      );
+      await player.play();
+    } catch (e) {
+      debugPrint('SIM_DEMO: live playback fallback error: $e');
+    }
   }
 
   static Future<void> _tap(Offset pos) async {
@@ -198,7 +230,7 @@ abstract final class SimDemoDriver {
     }
 
     if (onMidHold != null) {
-      await Future<void>.delayed(const Duration(milliseconds: 140));
+      await Future<void>.delayed(const Duration(milliseconds: 120));
       onMidHold();
     }
     if (holdBeforeRelease > Duration.zero) {
@@ -233,32 +265,30 @@ abstract final class SimDemoDriver {
       // 1. Wait for Home feed cards to mount & thumbnails to decode
       List<Rect> cards = const [];
       for (int i = 0; i < 60; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        await Future<void>.delayed(const Duration(milliseconds: 350));
         cards = _findVisibleVideoCards(screen);
         if (cards.length >= 2) break;
       }
-      await Future<void>.delayed(const Duration(milliseconds: 2200));
+      await Future<void>.delayed(const Duration(milliseconds: 1800));
       cards = _findVisibleVideoCards(screen);
       debugPrint('SIM_DEMO: found ${cards.length} visible Home cards');
       _emit('HOME_READY');
-      await Future<void>.delayed(const Duration(milliseconds: 700));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
 
-      // 2. Smooth Home scroll to demonstrate Dynamic Island blur fade & bottom
-      //    native iOS 26 Liquid Glass UITabBar refraction
+      // 2. Smooth Home scroll
       await _smoothDrag(
         from: Offset(screen.width * 0.5, screen.height * 0.68),
-        to: Offset(screen.width * 0.5, screen.height * 0.30),
-        steps: 30,
+        to: Offset(screen.width * 0.5, screen.height * 0.34),
+        steps: 26,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 450));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
       await _smoothDrag(
-        from: Offset(screen.width * 0.5, screen.height * 0.34),
+        from: Offset(screen.width * 0.5, screen.height * 0.36),
         to: Offset(screen.width * 0.5, screen.height * 0.72),
-        steps: 30,
+        steps: 26,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
 
-      // Refresh card rects after scrolling back to top
       cards = _findVisibleVideoCards(screen);
       final leftCard = cards.isNotEmpty
           ? cards.first
@@ -267,65 +297,68 @@ abstract final class SimDemoDriver {
           ? cards[1]
           : Rect.fromLTWH(screen.width * 0.52, 160, screen.width * 0.44, 210);
 
-      // 3. Tap Left Card -> continuous matched-Rect card-to-page zoom morph
+      // 3. Tap Left Card -> decoupled 560ms card-to-page zoom morph
       debugPrint('SIM_DEMO: tapping left card at ${leftCard.center}');
       await _tap(leftCard.center);
-      await Future<void>.delayed(const Duration(milliseconds: 5000));
+      await Future<void>.delayed(const Duration(milliseconds: 1600));
+      await _ensureLivePlaybackForDemo();
+      // Let live video play across multiple color scenes so real-time ambient
+      // top-bar reflection shifts visibly left-to-right!
+      await Future<void>.delayed(const Duration(milliseconds: 6500));
       _emit('VIDEO_READY');
-      await Future<void>.delayed(const Duration(milliseconds: 600));
 
-      // 4. Tap video center to show player controls -> proves ZERO back/header
-      //    buttons appear inside the portrait video player
+      // 4. Tap video center to show controls -> proves ZERO back/header buttons
+      //    inside the portrait video player
       final videoCenter = Offset(screen.width * 0.5, 210);
       await _tap(videoCenter);
-      await Future<void>.delayed(const Duration(milliseconds: 900));
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
       _emit('CONTROLS_SHOWN');
-      await Future<void>.delayed(const Duration(milliseconds: 800));
       await _tap(videoCenter);
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
 
-      // 5. Switch to Comments tab & smooth scroll
+      // 5. Switch to Comments tab & scroll
       final tabCtr = _findActiveVideoTabController();
       if (tabCtr != null && tabCtr.length > 1) {
         tabCtr.animateTo(1);
-        await Future<void>.delayed(const Duration(milliseconds: 2200));
+        await Future<void>.delayed(const Duration(milliseconds: 1800));
         await _smoothDrag(
           from: Offset(screen.width * 0.5, screen.height * 0.72),
-          to: Offset(screen.width * 0.5, screen.height * 0.44),
-          steps: 26,
+          to: Offset(screen.width * 0.5, screen.height * 0.46),
+          steps: 22,
         );
-        await Future<void>.delayed(const Duration(milliseconds: 500));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
         _emit('COMMENTS_READY');
-        await Future<void>.delayed(const Duration(milliseconds: 500));
         tabCtr.animateTo(0);
-        await Future<void>.delayed(const Duration(milliseconds: 700));
+        await Future<void>.delayed(const Duration(milliseconds: 600));
       }
 
-      // 6. Interactive 2D Left-Edge Swipe-Back (slow drag + mid-drag hold +
-      //    release so it flies continuously straight back into leftCard)
+      // 6. Slow 2D Left-Edge Swipe-Back -> hold mid-drag -> release -> fly back
+      //    straight into leftCard!
       debugPrint('SIM_DEMO: interactive left-edge 2D drag dismiss');
       await _smoothDrag(
         from: Offset(16, screen.height * 0.52),
-        to: Offset(screen.width * 0.52, screen.height * 0.58),
+        to: Offset(screen.width * 0.54, screen.height * 0.56),
         steps: 38,
-        holdBeforeRelease: const Duration(milliseconds: 450),
+        holdBeforeRelease: const Duration(milliseconds: 500),
         onMidHold: () => _emit('MID_DRAG'),
       );
       await Future<void>.delayed(const Duration(milliseconds: 1200));
 
-      // 7. Tap Right Card -> verify right-column zoom & pull-down 2D dismiss
+      // 7. Tap Right Card -> 560ms right-column zoom -> center pull-down 2D dismiss
       debugPrint('SIM_DEMO: tapping right card at ${rightCard.center}');
       await _tap(rightCard.center);
-      await Future<void>.delayed(const Duration(milliseconds: 3800));
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await _ensureLivePlaybackForDemo();
+      await Future<void>.delayed(const Duration(milliseconds: 2800));
 
       debugPrint('SIM_DEMO: interactive video pull-down 2D drag dismiss');
       await _smoothDrag(
         from: Offset(screen.width * 0.50, 200),
-        to: Offset(screen.width * 0.55, 430),
+        to: Offset(screen.width * 0.54, 420),
         steps: 34,
-        holdBeforeRelease: const Duration(milliseconds: 350),
+        holdBeforeRelease: const Duration(milliseconds: 450),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
 
       _emit('DONE');
     } catch (e, st) {

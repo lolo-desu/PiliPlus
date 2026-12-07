@@ -752,14 +752,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           symbolSize: 17,
           style: NativeIOSButtonStyle.glass,
           onPressed: Get.back,
-          fallback: IconButton(
-            tooltip: '返回',
-            onPressed: Get.back,
-            icon: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: 18,
-              color: colorScheme.onSurface,
-            ),
+          fallback: Icon(
+            Icons.chevron_left_rounded,
+            size: 26,
+            color: colorScheme.onSurface,
           ),
         ),
         Expanded(
@@ -828,15 +824,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 ? colorScheme.primary
                 : colorScheme.onSurfaceVariant,
             onPressed: toggleDanmaku,
-            fallback: IconButton(
-              onPressed: toggleDanmaku,
-              icon: Icon(
-                enableShowDanmaku ? CustomIcons.dm_on : CustomIcons.dm_off,
-                size: 20,
-                color: enableShowDanmaku
-                    ? colorScheme.primary
-                    : colorScheme.onSurfaceVariant,
-              ),
+            fallback: Icon(
+              enableShowDanmaku ? CustomIcons.dm_on : CustomIcons.dm_off,
+              size: 19,
+              color: enableShowDanmaku
+                  ? colorScheme.primary
+                  : colorScheme.onSurfaceVariant,
             ),
           );
         }),
@@ -852,7 +845,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               entries[idx].$2();
             }
           },
-          fallback: _moreBtn(colorScheme.onSurface),
+          fallback: Icon(
+            Icons.more_horiz_rounded,
+            size: 22,
+            color: colorScheme.onSurface,
+          ),
         ),
       ],
     );
@@ -1911,8 +1908,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
         // Keep exact cached card cover visible over the black player canvas
         // until media_kit decodes its first real video frame (or until user
-        // taps Play when autoPlay == false), eliminating black flashes during
-        // the card-to-page zoom transition.
+        // taps Play when autoPlay == false), using the source card's exact
+        // RAM-cached ImageProvider as instant 0ms placeholder so the TV loading
+        // icon NEVER flashes between zoom flight and live video.
         Obx(() {
           final cover = videoDetailController.cover.value;
           final autoPlay = videoDetailController.autoPlay;
@@ -1920,20 +1918,40 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           final videoCtr = videoReady
               ? videoDetailController.plPlayerController.videoController
               : null;
+          final route = ModalRoute.of(context);
+          final cachedProvider = route is LiquidGlassZoomPageRoute
+              ? route.zoomOrigin?.coverImageProvider
+              : null;
 
           Widget buildCover({bool interactive = false}) {
-            if (cover.isEmpty) return const SizedBox.shrink();
-            final img = NetworkImgLayer(
-              src: cover,
-              width: width,
-              height: height,
-              borderRadius: BorderRadius.zero,
-              fadeInDuration: Duration.zero,
-              fadeOutDuration: Duration.zero,
-              getPlaceHolder: () => Center(
-                child: Image.asset(Assets.loading),
-              ),
-            );
+            if (cover.isEmpty && cachedProvider == null) {
+              return const SizedBox.shrink();
+            }
+            final Widget img = cover.isNotEmpty
+                ? NetworkImgLayer(
+                    src: cover,
+                    width: width,
+                    height: height,
+                    borderRadius: BorderRadius.zero,
+                    fadeInDuration: Duration.zero,
+                    fadeOutDuration: Duration.zero,
+                    getPlaceHolder: cachedProvider != null
+                        ? () => Image(
+                            image: cachedProvider,
+                            width: width,
+                            height: height,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                          )
+                        : () => Center(child: Image.asset(Assets.loading)),
+                  )
+                : Image(
+                    image: cachedProvider!,
+                    width: width,
+                    height: height,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                  );
             return Positioned.fill(
               child: interactive
                   ? GestureDetector(

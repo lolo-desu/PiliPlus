@@ -95,10 +95,15 @@ jobs:
             --wifiBars 3 \
             --cellularBars 4 || true
 
+          # Generate vibrant multi-scene H.264 demo MP4 for real-time ambient
+          # reflection verification if US CI cannot stream Bilibili CDN
+          swift .github/scripts/gen_demo_video.swift demo.mp4
+          ls -lh demo.mp4
+
           # Record Dark Mode first (matching user's MiniBili reference video), then Light Mode
           python3 -u .github/scripts/sim_record.py "$DEVICE_UDID" "$BUNDLE_ID" dark ios_sim_demo_dark.mp4
           python3 -u .github/scripts/sim_record.py "$DEVICE_UDID" "$BUNDLE_ID" light ios_sim_demo_light.mp4
-          ls -lh ios_sim_demo_*.mp4 ios_sim_*.png || true
+          ls -lh ios_sim_demo_*.mp4 || true
 
           echo "=== Checking Simulator Runner logs for Flutter errors ==="
           SIM_LOG=$(xcrun simctl spawn "$DEVICE_UDID" log show --last 5m --style compact --predicate 'process == "Runner"' 2>&1 || true)
@@ -115,14 +120,13 @@ jobs:
             exit 1
           fi
 
-      - name: Upload Simulator Videos & Keyframe Screenshots
+      - name: Upload Simulator Videos
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: iOS-Simulator-Verification
           path: |
             ios_sim_demo_*.mp4
-            ios_sim_*.png
 
   build-ios-ipa:
     name: Build Release IPA (iOS 26 SDK)

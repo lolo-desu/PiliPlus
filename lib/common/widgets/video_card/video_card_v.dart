@@ -13,9 +13,12 @@ import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/dimension_ext.dart';
+import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/id_utils.dart';
+import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,9 +110,28 @@ class VideoCardV extends StatelessWidget {
           LiquidGlassCard(
             borderRadius: const .all(.circular(16)),
             onTap: () {
+              ImageProvider? cachedCover;
+              final cover = videoItem.cover;
+              if (cover != null && cover.isNotEmpty) {
+                final ro = context.findRenderObject();
+                int? memH;
+                if (ro is RenderBox && ro.hasSize) {
+                  final coverH = ro.size.width / Style.aspectRatio;
+                  memH = coverH.cacheSize(context);
+                }
+                final rawProvider = CachedNetworkImageProvider(
+                  ImageUtils.thumbnailUrl(cover, 1),
+                );
+                cachedCover = ResizeImage.resizeIfNeeded(
+                  null,
+                  memH,
+                  rawProvider,
+                );
+              }
               final origin = LiquidGlassZoomOrigin.capture(
                 context,
-                coverUrl: videoItem.cover,
+                coverUrl: cover,
+                coverImageProvider: cachedCover,
                 title: videoItem.title,
                 cardRadius: 16.0,
                 cardKey: cardKey,

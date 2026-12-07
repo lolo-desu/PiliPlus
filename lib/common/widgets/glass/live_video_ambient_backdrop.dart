@@ -52,7 +52,7 @@ class LiveVideoAmbientBackdrop extends StatefulWidget {
 
 class _LiveVideoAmbientBackdropState extends State<LiveVideoAmbientBackdrop>
     with SingleTickerProviderStateMixin {
-  static const int _cols = 8;
+  static const int _cols = 10;
 
   late List<Color> _currEdge;
   late List<Color> _currUpper;
@@ -64,6 +64,7 @@ class _LiveVideoAmbientBackdropState extends State<LiveVideoAmbientBackdrop>
   Timer? _sampleTimer;
   bool _sampling = false;
   bool _hasLiveFrame = false;
+  bool _loggedLiveUpdate = false;
   int _consecutiveEmptyToImage = 0;
   DateTime _lastScreenshotAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -298,7 +299,13 @@ class _LiveVideoAmbientBackdropState extends State<LiveVideoAmbientBackdrop>
       nextUpper[c] = _sampleBand(bytes, w, x0, x1, upperStart, upperEnd);
     }
 
-    if (isLive) _hasLiveFrame = true;
+    if (isLive) {
+      _hasLiveFrame = true;
+      if (!_loggedLiveUpdate && const bool.fromEnvironment('SIM_DEMO_SCRIPT')) {
+        _loggedLiveUpdate = true;
+        debugPrint('SIM_DEMO_EVENT:LIVE_AMBIENT_UPDATED');
+      }
+    }
     _targetEdge = nextEdge;
     _targetUpper = nextUpper;
 
@@ -476,10 +483,10 @@ class _LiveAmbientReflectionPainter extends CustomPainter {
     // 3. Soft overlapping radial blooms radiating UPWARD from the exact top edge
     // of the 16:9 video frame (y = size.height)
     final colWidth = size.width / cols;
-    final bloomRadius = math.max(size.height * 1.15, colWidth * 2.4);
+    final bloomRadius = math.max(size.height * 0.98, colWidth * 2.2);
     for (int i = 0; i < cols; i++) {
       final cx = (i + 0.5) * colWidth;
-      final center = Offset(cx, size.height * 1.04);
+      final center = Offset(cx, size.height * 1.02);
       final c = edgeColors[i];
       canvas.drawRect(
         rect,
@@ -488,11 +495,11 @@ class _LiveAmbientReflectionPainter extends CustomPainter {
             center,
             bloomRadius,
             [
-              c.withValues(alpha: isDark ? 0.68 : 0.58),
-              c.withValues(alpha: isDark ? 0.30 : 0.24),
+              c.withValues(alpha: isDark ? 0.78 : 0.64),
+              c.withValues(alpha: isDark ? 0.36 : 0.28),
               c.withValues(alpha: 0.0),
             ],
-            const [0.0, 0.52, 1.0],
+            const [0.0, 0.50, 1.0],
           ),
       );
     }
