@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
@@ -415,12 +414,14 @@ Widget msgBadge(MainController mainController) {
   );
 }
 
-/// Seamless Apple iOS 26 C2-continuous progressive top scroll-edge blur.
+/// Seamless Apple iOS 26 C2-continuous top scroll-edge dissolve.
 ///
-/// Stacks 3 overlapping cosine-feathered `ShaderMask(dstIn)` + `BackdropFilter`
-/// bands (whose alpha reaches exact `0.0` before the bottom clip boundary) plus
-/// a 9-stop smoothstep canvas veil so neither the blur nor the atmospheric tint
-/// ever creates a visible horizontal boundary line over scrolling cards.
+/// Uses a single 12-stop cosine-squared (`cos^2`) atmospheric gradient reaching
+/// exact `0.0` alpha with zero slope at the bottom edge — eliminating both the
+/// razor-sharp horizontal cutoff of `ClipRect(BackdropFilter)` AND Impeller's
+/// `ShaderMask(dstIn) + BackdropFilter` horizontal black-stripe corruption —
+/// while the floating native iOS 26 `UIGlassEffect` category capsule refracts
+/// the scrolling cards live above it.
 class _ProgressiveTopEdgeBlur extends StatelessWidget {
   const _ProgressiveTopEdgeBlur({
     required this.statusTop,
@@ -434,89 +435,40 @@ class _ProgressiveTopEdgeBlur extends StatelessWidget {
 
   static const _stops = <double>[
     0.0,
-    0.125,
-    0.25,
-    0.375,
+    0.10,
+    0.20,
+    0.30,
+    0.40,
     0.50,
-    0.625,
-    0.75,
-    0.875,
+    0.60,
+    0.70,
+    0.80,
+    0.88,
+    0.95,
     1.0,
   ];
 
-  static final List<Color> _cosineMaskColors = List<Color>.unmodifiable([
-    for (final s in _stops)
-      Color.fromARGB(
-        s >= 0.96
-            ? 0
-            : (255.0 * math.pow(0.5 * (1.0 + math.cos(math.pi * s)), 1.5))
-                  .round()
-                  .clamp(0, 255),
-        255,
-        255,
-        255,
-      ),
-  ]);
-
-  Widget _featheredBand({
-    required double height,
-    required double sigma,
-  }) {
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      height: height,
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: _cosineMaskColors,
-          stops: _stops,
-        ).createShader(bounds),
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: sigma,
-              sigmaY: sigma,
-              tileMode: TileMode.clamp,
-            ),
-            child: const ColoredBox(color: Colors.transparent),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final peakAlpha = isDark ? 0.62 : 0.54;
+    final peakAlpha = isDark ? 0.88 : 0.84;
     final veilColors = <Color>[
       for (final s in _stops)
         canvasColor.withValues(
-          alpha:
-              peakAlpha * math.pow(0.5 * (1.0 + math.cos(math.pi * s)), 1.75),
+          alpha: s >= 0.99
+              ? 0.0
+              : peakAlpha * math.pow(0.5 * (1.0 + math.cos(math.pi * s)), 1.85),
         ),
     ];
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        _featheredBand(height: statusTop + 68, sigma: 3.5),
-        _featheredBand(height: statusTop + 44, sigma: 8.5),
-        _featheredBand(height: statusTop + 22, sigma: 16.0),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: veilColors,
-              stops: _stops,
-            ),
-          ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: veilColors,
+          stops: _stops,
         ),
-      ],
+      ),
     );
   }
 }

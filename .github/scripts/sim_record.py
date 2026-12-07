@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Records an uninterrupted iOS Simulator H.264 MP4 demo video with proper
-SIGINT handling (avoiding non-interactive bash's SIG_IGN on '&' jobs AND
-avoiding concurrent simctl io screenshot calls that deadlock CoreSimulator's
-IOSurface framebuffer on Xcode 26 Intel Simulator)."""
+SIGINT handling. Waits for Flutter cold boot ('SIM_DEMO: screen=') BEFORE
+starting recordVideo so the MP4 captures the entire interactive demo cleanly
+(with zero 60-second splash screen wasted inside the recording window)."""
+
+from __future__ import annotations
 
 import functools
 import http.server
@@ -31,8 +33,8 @@ def _start_local_media_server(port: int = 18765) -> http.server.ThreadingHTTPSer
     return server
 
 
-def _stop_recorder(rec: subprocess.Popen) -> None:
-    if rec.poll() is not None:
+def _stop_recorder(rec: subprocess.Popen | None) -> None:
+    if rec is None or rec.poll() is not None:
         return
     print("[recorder] Sending SIGINT to finalize MP4...", flush=True)
     try:
@@ -59,6 +61,7 @@ def main() -> int:
 
     udid, bundle_id, mode, video_out = sys.argv[1:5]
     server = _start_local_media_server(18765)
+    rec: subprocess.Popen | None = None
 
     try:
         subprocess.run(
@@ -72,23 +75,6 @@ def main() -> int:
             check=True,
         )
         time.sleep(1.0)
-
-        rec = subprocess.Popen(
-            [
-                "xcrun",
-                "simctl",
-                "io",
-                udid,
-                "recordVideo",
-                "--codec=h264",
-                "--force",
-                video_out,
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            preexec_fn=_restore_sigint,
-        )
 
         log_proc = subprocess.Popen(
             [
@@ -109,7 +95,7 @@ def main() -> int:
             bufsize=1,
         )
 
-        time.sleep(0.6)
+        time.sleep(0.5)
         launch = subprocess.run(
             ["xcrun", "simctl", "launch", udid, bundle_id],
             capture_output=True,
@@ -121,7 +107,9 @@ def main() -> int:
             flush=True,
         )
 
-        deadline = time.time() + 75
+        # Wait up to 90s for Flutter boot ('SIM_DEMO: screen='), then record up
+        # to 140s until 'SIM_DEMO_EVENT:DONE' fires.
+        deadline = time.time() + 210
         try:
             while time.time() < deadline:
                 ready, _, _ = select.select([log_proc.stdout], [], [], 1.0)
@@ -137,8 +125,29 @@ def main() -> int:
                     or "improper use of a GetX" in line
                 ):
                     print(f"[{mode}] {line.strip()}", flush=True)
+                if rec is None and (
+                    "SIM_DEMO: screen=" in line or "SIM_DEMO_EVENT:HOME_READY" in line
+                ):
+                    print(f"[{mode}] Flutter ready — starting H.264 recordVideo -> {video_out}", flush=True)
+                    rec = subprocess.Popen(
+                        [
+                            "xcrun",
+                            "simctl",
+                            "io",
+                            udid,
+                            "recordVideo",
+                            "--codec=h264",
+                            "--force",
+                            video_out,
+                        ],
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        text=True,
+                        preexec_fn=_restore_sigint,
+                    )
+                    deadline = min(deadline, time.time() + 145)
                 if "SIM_DEMO_EVENT:DONE" in line:
-                    time.sleep(1.0)
+                    time.sleep(1.5)
                     break
         finally:
             log_proc.terminate()

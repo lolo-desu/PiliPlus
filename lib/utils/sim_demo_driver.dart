@@ -113,16 +113,25 @@ abstract final class SimDemoDriver {
 
   static Future<void> _ensureLivePlaybackForDemo() async {
     try {
-      final ctr = PlPlayerController.instance;
+      // Wait up to 4.5s for VideoDetailPageV + PlPlayerController to mount & init
+      PlPlayerController? ctr;
+      for (int i = 0; i < 18; i++) {
+        ctr = PlPlayerController.instance;
+        if (ctr?.videoPlayerController != null) break;
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
       final player = ctr?.videoPlayerController;
-      if (player == null) return;
+      if (player == null) {
+        debugPrint('SIM_DEMO: videoPlayerController still null after 4.5s');
+        return;
+      }
       // Wait briefly to see if Bilibili CDN stream decoded a real frame
       for (int i = 0; i < 6; i++) {
         if (player.state.width > 0 && player.state.playing) {
           debugPrint('SIM_DEMO: Bilibili live stream playing (${player.state.width}x${player.state.height})');
           return;
         }
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        await Future<void>.delayed(const Duration(milliseconds: 350));
       }
       // On US CI runners Bilibili CDN often 403s unauthenticated requests;
       // fall back to the local H.264 test stream served on 127.0.0.1:18765 so
@@ -262,12 +271,21 @@ abstract final class SimDemoDriver {
       final screen = _screenSize();
       debugPrint('SIM_DEMO: screen=${screen.width}x${screen.height}');
 
-      // 1. Wait for Home feed cards to mount & thumbnails to decode
+      // 1. Wait for Home feed cards to mount & thumbnails to decode (with pull-
+      //    to-refresh retry if first unauthenticated request was slow)
       List<Rect> cards = const [];
-      for (int i = 0; i < 60; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 350));
+      for (int i = 0; i < 90; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 400));
         cards = _findVisibleVideoCards(screen);
         if (cards.length >= 2) break;
+        if (i == 35) {
+          debugPrint('SIM_DEMO: retrying Home feed via pull-to-refresh');
+          await _smoothDrag(
+            from: Offset(screen.width * 0.5, screen.height * 0.30),
+            to: Offset(screen.width * 0.5, screen.height * 0.68),
+            steps: 20,
+          );
+        }
       }
       await Future<void>.delayed(const Duration(milliseconds: 1800));
       cards = _findVisibleVideoCards(screen);
