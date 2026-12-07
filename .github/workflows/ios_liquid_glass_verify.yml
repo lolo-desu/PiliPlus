@@ -86,7 +86,7 @@ jobs:
           xcrun simctl ui "$DEVICE_UDID" appearance dark
           sleep 2
           xcrun simctl launch "$DEVICE_UDID" "$BUNDLE_ID"
-          sleep 10
+          sleep 18
           xcrun simctl io "$DEVICE_UDID" screenshot ios_sim_dark.png
 
           # Dump any crash logs if present

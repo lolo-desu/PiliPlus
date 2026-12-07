@@ -518,13 +518,13 @@ private final class DualNativeTabBarContainerView: UIView {
       tabBarRight.scrollEdgeAppearance = appearance
     }
 
-    leftLeading = tabBarLeft.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4)
-    leftTrailing = tabBarLeft.trailingAnchor.constraint(equalTo: tabBarRight.leadingAnchor, constant: 6)
+    leftLeading = tabBarLeft.leadingAnchor.constraint(equalTo: leadingAnchor)
+    leftTrailing = tabBarLeft.trailingAnchor.constraint(equalTo: tabBarRight.leadingAnchor, constant: 30)
     leftBottom = tabBarLeft.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
 
-    rightTrailing = tabBarRight.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4)
+    rightTrailing = tabBarRight.trailingAnchor.constraint(equalTo: trailingAnchor)
     rightBottom = tabBarRight.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
-    rightWidth = tabBarRight.widthAnchor.constraint(equalToConstant: 88)
+    rightWidth = tabBarRight.widthAnchor.constraint(equalToConstant: 104)
 
     NSLayoutConstraint.activate([
       leftLeading,
@@ -556,22 +556,29 @@ private final class DualNativeTabBarContainerView: UIView {
     } else {
       leftTrailing.isActive = false
       if leftWidth == nil {
-        leftWidth = tabBarLeft.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4)
+        leftWidth = tabBarLeft.trailingAnchor.constraint(equalTo: trailingAnchor)
       }
       leftWidth?.isActive = true
     }
   }
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    if showSearchOrb {
+      // Split hit-test cleanly at the midpoint of the 12pt visual gap between the two glass capsules
+      let splitX = tabBarRight.frame.minX + 15.0
+      if point.x >= splitX {
+        let rightPt = convert(point, to: tabBarRight)
+        if tabBarRight.bounds.contains(rightPt),
+          let hit = tabBarRight.hitTest(rightPt, with: event)
+        {
+          return hit
+        }
+        return nil
+      }
+    }
     let leftPt = convert(point, to: tabBarLeft)
     if tabBarLeft.bounds.contains(leftPt), let hit = tabBarLeft.hitTest(leftPt, with: event) {
       return hit
-    }
-    if showSearchOrb {
-      let rightPt = convert(point, to: tabBarRight)
-      if tabBarRight.bounds.contains(rightPt), let hit = tabBarRight.hitTest(rightPt, with: event) {
-        return hit
-      }
     }
     return nil
   }
@@ -801,6 +808,9 @@ private final class NativeGlassTabStripView: UIView {
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    outerGlassView.layoutIfNeeded()
+    scrollView.layoutIfNeeded()
+    contentHolder.layoutIfNeeded()
     positionUnderline(animated: false)
   }
 
