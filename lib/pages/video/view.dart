@@ -651,8 +651,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
     return Opacity(
       opacity: scrollRatio,
-      child: LiquidGlassHeader(
-        enableBlur: scrollRatio > 0.05,
+      child: ColoredBox(
+        color: colorScheme.surface,
         child: Align(
           alignment: .topCenter,
           child: SizedBox(
@@ -665,27 +665,28 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   child: Row(
                     mainAxisSize: .min,
                     children: [
+                      const SizedBox(width: 6),
                       SizedBox(
-                        width: 42,
-                        height: 34,
+                        width: 40,
+                        height: 36,
                         child: IconButton(
                           tooltip: '返回',
                           icon: Icon(
-                            FontAwesomeIcons.arrowLeft,
-                            size: 15,
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 18,
                             color: colorScheme.onSurface,
                           ),
                           onPressed: Get.back,
                         ),
                       ),
                       SizedBox(
-                        width: 42,
-                        height: 34,
+                        width: 40,
+                        height: 36,
                         child: IconButton(
                           tooltip: '返回主页',
                           icon: Icon(
-                            FontAwesomeIcons.house,
-                            size: 15,
+                            Icons.home_outlined,
+                            size: 20,
                             color: colorScheme.onSurface,
                           ),
                           onPressed: videoDetailController
@@ -699,29 +700,34 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 Center(child: playBtn),
                 Align(
                   alignment: .centerRight,
-                  child: videoDetailController.playedTime == null
-                      ? _moreBtn(colorScheme.onSurface)
-                      : SizedBox(
-                          width: 42,
-                          height: 34,
-                          child: IconButton(
-                            tooltip: "更多设置",
-                            style: const ButtonStyle(
-                              padding: WidgetStatePropertyAll(EdgeInsets.zero),
-                            ),
-                            onPressed: () =>
-                                (videoDetailController
-                                            .headerCtrKey
-                                            .currentState
-                                        as HeaderControlState?)
-                                    ?.showSettingSheet(),
-                            icon: Icon(
-                              Icons.more_vert_outlined,
-                              size: 19,
-                              color: colorScheme.onSurface,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: videoDetailController.playedTime == null
+                        ? _moreBtn(colorScheme.onSurface)
+                        : SizedBox(
+                            width: 40,
+                            height: 36,
+                            child: IconButton(
+                              tooltip: "更多设置",
+                              style: const ButtonStyle(
+                                padding: WidgetStatePropertyAll(
+                                  EdgeInsets.zero,
+                                ),
+                              ),
+                              onPressed: () =>
+                                  (videoDetailController
+                                              .headerCtrKey
+                                              .currentState
+                                          as HeaderControlState?)
+                                      ?.showSettingSheet(),
+                              icon: Icon(
+                                Icons.more_horiz_rounded,
+                                size: 22,
+                                color: colorScheme.onSurface,
+                              ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
               ],
             ),

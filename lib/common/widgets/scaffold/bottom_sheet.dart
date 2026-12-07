@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:flutter/gestures.dart' show VerticalDragGestureRecognizer;
@@ -34,6 +32,27 @@ class BottomSheet_ extends BottomSheet {
 class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
   _VerticalDragGestureRecognizer? _verticalDragGestureRecognizer;
 
+  void _handleDragEnd(DragEndDetails details) {
+    final ctr = widget.animationController;
+    if (ctr == null || ctr.status == AnimationStatus.reverse) {
+      return;
+    }
+    final velocity = details.velocity.pixelsPerSecond.dy;
+    if (velocity > 320 || (velocity >= -150 && ctr.value < 0.75)) {
+      if (ctr.value > 0.0) {
+        ctr.fling(velocity: velocity > 320 ? -velocity / 400.0 : -1.5);
+      }
+      widget.onDragEnd?.call(details, isClosing: true);
+      widget.onClosing();
+    } else {
+      handleDragEnd(details);
+    }
+  }
+
+  void _handleDragCancel() {
+    _handleDragEnd(DragEndDetails());
+  }
+
   _VerticalDragGestureRecognizer get verticalDragGestureRecognizer =>
       _verticalDragGestureRecognizer ??=
           _VerticalDragGestureRecognizer(
@@ -42,7 +61,8 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
             )
             ..onStart = handleDragStart
             ..onUpdate = handleDragUpdate
-            ..onEnd = handleDragEnd
+            ..onEnd = _handleDragEnd
+            ..onCancel = _handleDragCancel
             ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
             ..onlyAcceptDragOnThreshold = true;
 
@@ -78,26 +98,6 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
     if (effectiveRadius != BorderRadius.zero) {
       final glass = LiquidGlassTheme.of(context);
       final spec = glass.regular;
-      final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
-      final shouldBlur = widget.enableBackdropBlur && !reduce;
-
-      Widget sheetSurface = DecoratedBox(
-        decoration: BoxDecoration(
-          color: reduce ? spec.reducedFillColor : spec.fillColor,
-        ),
-        child: content,
-      );
-
-      if (shouldBlur) {
-        sheetSurface = BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: spec.blurSigma,
-            sigmaY: spec.blurSigma,
-            tileMode: TileMode.clamp,
-          ),
-          child: sheetSurface,
-        );
-      }
 
       content = DecoratedBox(
         decoration: ShapeDecoration(
@@ -113,20 +113,9 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
         ),
         child: ClipRSuperellipse(
           borderRadius: effectiveRadius,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: ShapeDecoration(
-              shape: RoundedSuperellipseBorder(
-                borderRadius: effectiveRadius,
-                side: BorderSide(
-                  color: spec.rimHighlightColor.withValues(
-                    alpha: glass.isDark ? 0.24 : 0.72,
-                  ),
-                  width: 0.85,
-                ),
-              ),
-            ),
-            child: sheetSurface,
+          child: ColoredBox(
+            color: glass.canvasColor,
+            child: content,
           ),
         ),
       );

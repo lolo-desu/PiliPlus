@@ -4,8 +4,9 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoIcons, CupertinoPageTransitionsBuilder, CupertinoThemeData;
+    show CupertinoPageTransitionsBuilder, CupertinoThemeData;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 abstract final class ThemeUtils {
@@ -115,7 +116,7 @@ abstract final class ThemeUtils {
       actionIconTheme: ActionIconThemeData(
         backButtonIconBuilder: (context) {
           if (!NativeIOSGlass.isIOS) {
-            return const Icon(CupertinoIcons.back, size: 22);
+            return const Icon(Icons.arrow_back_ios_new_rounded, size: 20);
           }
           return LiquidGlassSurface(
             variant: LiquidGlassVariant.regular,
@@ -125,8 +126,8 @@ abstract final class ThemeUtils {
             showShadow: false,
             child: Center(
               child: Icon(
-                CupertinoIcons.back,
-                size: 19,
+                Icons.arrow_back_ios_new_rounded,
+                size: 17,
                 color: ColorScheme.of(context).onSurface,
               ),
             ),
@@ -141,6 +142,11 @@ abstract final class ThemeUtils {
         surfaceTintColor: Colors.transparent,
         backgroundColor: glass.canvasColor,
         foregroundColor: harmonizedScheme.onSurface,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        ),
         titleTextStyle: TextStyle(
           fontSize: 16.5,
           fontWeight: fontWeight == .normal ? FontWeight.w600 : fontWeight,

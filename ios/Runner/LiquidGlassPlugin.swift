@@ -489,14 +489,10 @@ private final class DualNativeTabBarContainerView: UIView {
 
   private var leftLeading: NSLayoutConstraint!
   private var leftTrailing: NSLayoutConstraint!
-  private var leftBottom: NSLayoutConstraint!
   private var leftWidth: NSLayoutConstraint?
 
   private var rightTrailing: NSLayoutConstraint!
-  private var rightBottom: NSLayoutConstraint!
   private var rightWidth: NSLayoutConstraint!
-
-  private var currentBottomInset: CGFloat = 0
 
   override init(frame: CGRect) {
     super.init(frame: frame)
@@ -520,18 +516,18 @@ private final class DualNativeTabBarContainerView: UIView {
 
     leftLeading = tabBarLeft.leadingAnchor.constraint(equalTo: leadingAnchor)
     leftTrailing = tabBarLeft.trailingAnchor.constraint(equalTo: tabBarRight.leadingAnchor, constant: 30)
-    leftBottom = tabBarLeft.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
 
     rightTrailing = tabBarRight.trailingAnchor.constraint(equalTo: trailingAnchor)
-    rightBottom = tabBarRight.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6)
     rightWidth = tabBarRight.widthAnchor.constraint(equalToConstant: 104)
 
     NSLayoutConstraint.activate([
       leftLeading,
       leftTrailing,
-      leftBottom,
+      tabBarLeft.topAnchor.constraint(equalTo: topAnchor),
+      tabBarLeft.bottomAnchor.constraint(equalTo: bottomAnchor),
       rightTrailing,
-      rightBottom,
+      tabBarRight.topAnchor.constraint(equalTo: topAnchor),
+      tabBarRight.bottomAnchor.constraint(equalTo: bottomAnchor),
       rightWidth,
     ])
   }
@@ -540,15 +536,9 @@ private final class DualNativeTabBarContainerView: UIView {
     fatalError("init(coder:) has not been implemented")
   }
 
-  func updateLayout(bottomInset: CGFloat, showSearch: Bool) {
-    currentBottomInset = bottomInset
+  func updateLayout(showSearch: Bool) {
     showSearchOrb = showSearch
     tabBarRight.isHidden = !showSearch
-
-    // Float cleanly just above the home indicator at UITabBar's natural intrinsic height (~49pt)
-    let bottomOffset = -(max(bottomInset, 8.0) > 10 ? bottomInset - 14.0 : 8.0)
-    leftBottom.constant = bottomOffset
-    rightBottom.constant = bottomOffset
 
     if showSearch {
       leftTrailing.isActive = true
@@ -563,24 +553,19 @@ private final class DualNativeTabBarContainerView: UIView {
   }
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    guard isUserInteractionEnabled, !isHidden, alpha > 0.01 else {
+      return nil
+    }
     if showSearchOrb {
       // Split hit-test cleanly at the midpoint of the 12pt visual gap between the two glass capsules
       let splitX = tabBarRight.frame.minX + 15.0
       if point.x >= splitX {
         let rightPt = convert(point, to: tabBarRight)
-        if tabBarRight.bounds.contains(rightPt),
-          let hit = tabBarRight.hitTest(rightPt, with: event)
-        {
-          return hit
-        }
-        return nil
+        return tabBarRight.hitTest(rightPt, with: event)
       }
     }
     let leftPt = convert(point, to: tabBarLeft)
-    if tabBarLeft.bounds.contains(leftPt), let hit = tabBarLeft.hitTest(leftPt, with: event) {
-      return hit
-    }
-    return nil
+    return tabBarLeft.hitTest(leftPt, with: event)
   }
 }
 
@@ -648,9 +633,8 @@ private final class NativeTabBarPlatformView: NSObject, FlutterPlatformView,
       container.tabBarRight.tintColor = tint
     }
 
-    let bottomInset = (params["bottomInset"] as? NSNumber)?.doubleValue ?? 0.0
     let showSearch = params["showSearchOrb"] as? Bool ?? true
-    container.updateLayout(bottomInset: CGFloat(bottomInset), showSearch: showSearch)
+    container.updateLayout(showSearch: showSearch)
 
     if let rawItems = params["items"] as? [[String: Any]] {
       let sig = rawItems.map {

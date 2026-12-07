@@ -1,10 +1,16 @@
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show Factory, kIsWeb;
+import 'package:flutter/gestures.dart'
+    show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
+const _eagerPlatformViewGestures = <Factory<OneSequenceGestureRecognizer>>{
+  Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+};
 
 /// Native iOS 26/27 UIKit Liquid Glass bridge helpers.
 abstract final class NativeIOSGlass {
@@ -228,7 +234,7 @@ class NativeIOSTabBar extends StatefulWidget {
     required this.onSelected,
     this.onSearch,
     this.tintColor,
-    this.height = 68.0,
+    this.height = 66.0,
   });
 
   final List<NativeIOSTabItem> items;
@@ -306,24 +312,29 @@ class _NativeIOSTabBarState extends State<NativeIOSTabBar> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
-    return SizedBox(
-      width: double.infinity,
-      height: widget.height + bottomInset,
-      child: UiKitView(
-        viewType: 'piliplus/native_tab_bar',
-        hitTestBehavior: PlatformViewHitTestBehavior.translucent,
-        creationParams: _buildParams(context),
-        creationParamsCodec: const StandardMessageCodec(),
-        onPlatformViewCreated: (id) {
-          _channel = MethodChannel('piliplus/native_tab_bar/$id')
-            ..setMethodCallHandler((call) async {
-              if (call.method == 'onSelect' && call.arguments is int) {
-                widget.onSelected(call.arguments as int);
-              } else if (call.method == 'onSearch') {
-                widget.onSearch?.call();
-              }
-            });
-        },
+    final bottomGap = bottomInset > 10 ? bottomInset - 14.0 : 8.0;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomGap),
+      child: SizedBox(
+        width: double.infinity,
+        height: widget.height,
+        child: UiKitView(
+          viewType: 'piliplus/native_tab_bar',
+          hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+          gestureRecognizers: _eagerPlatformViewGestures,
+          creationParams: _buildParams(context),
+          creationParamsCodec: const StandardMessageCodec(),
+          onPlatformViewCreated: (id) {
+            _channel = MethodChannel('piliplus/native_tab_bar/$id')
+              ..setMethodCallHandler((call) async {
+                if (call.method == 'onSelect' && call.arguments is int) {
+                  widget.onSelected(call.arguments as int);
+                } else if (call.method == 'onSearch') {
+                  widget.onSearch?.call();
+                }
+              });
+          },
+        ),
       ),
     );
   }
@@ -574,6 +585,7 @@ class _NativeIOSSegmentedControlState extends State<NativeIOSSegmentedControl> {
       child: UiKitView(
         viewType: 'piliplus/native_segmented_control',
         hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        gestureRecognizers: _eagerPlatformViewGestures,
         creationParams: _buildParams(context),
         creationParamsCodec: const StandardMessageCodec(),
         onPlatformViewCreated: (id) {
@@ -775,6 +787,7 @@ class _NativeIOSGlassTabStripState extends State<NativeIOSGlassTabStrip> {
       child: UiKitView(
         viewType: 'piliplus/native_glass_tab_strip',
         hitTestBehavior: PlatformViewHitTestBehavior.opaque,
+        gestureRecognizers: _eagerPlatformViewGestures,
         creationParams: _buildParams(context),
         creationParamsCodec: const StandardMessageCodec(),
         onPlatformViewCreated: (id) {

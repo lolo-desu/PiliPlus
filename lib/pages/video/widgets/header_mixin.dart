@@ -168,8 +168,6 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                const SizedBox(height: 8),
-                const LiquidGlassDragHandle(),
                 const SizedBox(
                   height: 44,
                   child: Center(

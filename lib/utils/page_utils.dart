@@ -490,6 +490,7 @@ abstract final class PageUtils {
                   child: LiquidGlassModalContainer(
                     variant: LiquidGlassVariant.regular,
                     borderRadius: const BorderRadius.all(Radius.circular(26)),
+                    showDragHandle: isPortrait,
                     child: Material(
                       type: MaterialType.transparency,
                       child: effectiveChild,

@@ -367,8 +367,6 @@ class HeaderControlState extends State<HeaderControl>
 
         return Column(
           children: [
-            const SizedBox(height: 8),
-            const LiquidGlassDragHandle(),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 10),
@@ -892,8 +890,6 @@ class HeaderControlState extends State<HeaderControl>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(height: 8),
-                  const LiquidGlassDragHandle(),
                   SizedBox(
                     height: 44,
                     child: GestureDetector(
@@ -1005,8 +1001,6 @@ class HeaderControlState extends State<HeaderControl>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(height: 8),
-                  LiquidGlassDragHandle(),
                   SizedBox(
                     height: 44,
                     child: Center(
@@ -1109,8 +1103,6 @@ class HeaderControlState extends State<HeaderControl>
         final colorScheme = ColorScheme.of(context);
         return Column(
           children: [
-            const SizedBox(height: 8),
-            const LiquidGlassDragHandle(),
             const SizedBox(
               height: 44,
               child: Center(
@@ -1373,8 +1365,6 @@ class HeaderControlState extends State<HeaderControl>
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                const SizedBox(height: 8),
-                const LiquidGlassDragHandle(),
                 const SizedBox(
                   height: 44,
                   child: Center(child: Text('字幕设置', style: titleStyle)),
@@ -1528,8 +1518,6 @@ class HeaderControlState extends State<HeaderControl>
       final glass = LiquidGlassTheme.of(context);
       return Column(
         children: [
-          const SizedBox(height: 8),
-          const LiquidGlassDragHandle(),
           Container(
             height: 44,
             padding: const EdgeInsets.symmetric(horizontal: 16),
