@@ -194,7 +194,7 @@ abstract final class SimDemoDriver {
   static Future<void> _smoothDrag({
     required Offset from,
     required Offset to,
-    int steps = 34,
+    Duration duration = const Duration(milliseconds: 520),
     Duration holdBeforeRelease = Duration.zero,
     VoidCallback? onMidHold,
   }) async {
@@ -219,23 +219,51 @@ abstract final class SimDemoDriver {
         ),
       );
 
+    // Move past touch slop immediately on the first tick so slow software CI
+    // frames can never dwell <18pt for 500ms and falsely trigger LongPress
+    // (e.g., comment context menu or PLVideoPlayer 3x long-press speed).
+    final totalVec = to - from;
+    final totalDist = totalVec.distance;
     Offset prev = from;
-    for (int i = 1; i <= steps; i++) {
-      await _waitFrame();
-      final t = Curves.easeInOutCubic.transform(i / steps);
-      final next = Offset.lerp(from, to, t)!;
-      final delta = next - prev;
-      prev = next;
+    if (totalDist > 22.0) {
+      await Future<void>.delayed(const Duration(milliseconds: 24));
+      final kick = from + totalVec * (22.0 / totalDist);
       ts = Duration(milliseconds: DateTime.now().millisecondsSinceEpoch);
       gb.handlePointerEvent(
         PointerMoveEvent(
           timeStamp: ts,
           kind: PointerDeviceKind.touch,
           pointer: pointer,
-          position: next,
-          delta: delta,
+          position: kick,
+          delta: kick - prev,
         ),
       );
+      prev = kick;
+    }
+
+    final startPos = prev;
+    final sw = Stopwatch()..start();
+    final totalMs = duration.inMilliseconds.clamp(120, 4000);
+    while (true) {
+      await _waitFrame();
+      final raw = (sw.elapsedMilliseconds / totalMs).clamp(0.0, 1.0);
+      final eased = Curves.easeOutCubic.transform(raw);
+      final stepPos = Offset.lerp(startPos, to, eased)!;
+      final delta = stepPos - prev;
+      if (delta.distance > 0.25 || raw >= 1.0) {
+        prev = stepPos;
+        ts = Duration(milliseconds: DateTime.now().millisecondsSinceEpoch);
+        gb.handlePointerEvent(
+          PointerMoveEvent(
+            timeStamp: ts,
+            kind: PointerDeviceKind.touch,
+            pointer: pointer,
+            position: prev,
+            delta: delta,
+          ),
+        );
+      }
+      if (raw >= 1.0) break;
     }
 
     if (onMidHold != null) {
@@ -283,7 +311,7 @@ abstract final class SimDemoDriver {
           await _smoothDrag(
             from: Offset(screen.width * 0.5, screen.height * 0.30),
             to: Offset(screen.width * 0.5, screen.height * 0.68),
-            steps: 20,
+            duration: const Duration(milliseconds: 420),
           );
         }
       }
@@ -297,13 +325,13 @@ abstract final class SimDemoDriver {
       await _smoothDrag(
         from: Offset(screen.width * 0.5, screen.height * 0.68),
         to: Offset(screen.width * 0.5, screen.height * 0.34),
-        steps: 26,
+        duration: const Duration(milliseconds: 500),
       );
       await Future<void>.delayed(const Duration(milliseconds: 300));
       await _smoothDrag(
         from: Offset(screen.width * 0.5, screen.height * 0.36),
         to: Offset(screen.width * 0.5, screen.height * 0.72),
-        steps: 26,
+        duration: const Duration(milliseconds: 500),
       );
       await Future<void>.delayed(const Duration(milliseconds: 500));
 
@@ -343,14 +371,14 @@ abstract final class SimDemoDriver {
         await _smoothDrag(
           from: Offset(screen.width * 0.5, screen.height * 0.74),
           to: Offset(screen.width * 0.5, screen.height * 0.56),
-          steps: 18,
+          duration: const Duration(milliseconds: 420),
         );
         await Future<void>.delayed(const Duration(milliseconds: 450));
         _emit('COMMENTS_READY');
         await _smoothDrag(
           from: Offset(screen.width * 0.5, screen.height * 0.56),
           to: Offset(screen.width * 0.5, screen.height * 0.78),
-          steps: 18,
+          duration: const Duration(milliseconds: 420),
         );
         await Future<void>.delayed(const Duration(milliseconds: 350));
         tabCtr.animateTo(0);
@@ -363,8 +391,8 @@ abstract final class SimDemoDriver {
       await _smoothDrag(
         from: const Offset(14, 380),
         to: Offset(screen.width * 0.54, 420),
-        steps: 34,
-        holdBeforeRelease: const Duration(milliseconds: 450),
+        duration: const Duration(milliseconds: 680),
+        holdBeforeRelease: const Duration(milliseconds: 480),
         onMidHold: () => _emit('MID_DRAG'),
       );
       await Future<void>.delayed(const Duration(milliseconds: 1200));
@@ -380,8 +408,8 @@ abstract final class SimDemoDriver {
       await _smoothDrag(
         from: Offset(screen.width * 0.50, 200),
         to: Offset(screen.width * 0.54, 420),
-        steps: 34,
-        holdBeforeRelease: const Duration(milliseconds: 450),
+        duration: const Duration(milliseconds: 680),
+        holdBeforeRelease: const Duration(milliseconds: 480),
       );
       await Future<void>.delayed(const Duration(milliseconds: 1200));
 

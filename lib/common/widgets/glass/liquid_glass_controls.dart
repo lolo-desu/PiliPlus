@@ -1392,7 +1392,7 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
           inTopBar ||
           inCenterVideo ||
           (inBody && (canPullDownFromBody?.call() ?? false));
-      if (allowDown && dy > 11.0 && absDy > absDx * 1.15) {
+      if (allowDown && dy > 8.0 && absDy > absDx * 1.10) {
         _accept(_DismissAxis.topDown, delta);
         return;
       }
