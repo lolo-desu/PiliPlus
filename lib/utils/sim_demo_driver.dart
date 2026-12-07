@@ -334,30 +334,37 @@ abstract final class SimDemoDriver {
       await _tap(videoCenter);
       await Future<void>.delayed(const Duration(milliseconds: 400));
 
-      // 5. Switch to Comments tab & scroll
+      // 5. Switch to Comments tab & scroll down then back up (keeping video
+      //    player expanded cleanly for the 2D drag-back showcase)
       final tabCtr = _findActiveVideoTabController();
       if (tabCtr != null && tabCtr.length > 1) {
         tabCtr.animateTo(1);
         await Future<void>.delayed(const Duration(milliseconds: 1800));
         await _smoothDrag(
-          from: Offset(screen.width * 0.5, screen.height * 0.72),
-          to: Offset(screen.width * 0.5, screen.height * 0.46),
-          steps: 22,
+          from: Offset(screen.width * 0.5, screen.height * 0.74),
+          to: Offset(screen.width * 0.5, screen.height * 0.56),
+          steps: 18,
         );
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        await Future<void>.delayed(const Duration(milliseconds: 450));
         _emit('COMMENTS_READY');
+        await _smoothDrag(
+          from: Offset(screen.width * 0.5, screen.height * 0.56),
+          to: Offset(screen.width * 0.5, screen.height * 0.78),
+          steps: 18,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 350));
         tabCtr.animateTo(0);
         await Future<void>.delayed(const Duration(milliseconds: 600));
       }
 
-      // 6. Slow 2D Left-Edge Swipe-Back -> hold mid-drag -> release -> fly back
-      //    straight into leftCard!
+      // 6. Slow 2D Left-Edge Swipe-Back (start at y=360 on segmented bar / top
+      //    detail area so no related card long-press ever interferes)
       debugPrint('SIM_DEMO: interactive left-edge 2D drag dismiss');
       await _smoothDrag(
-        from: Offset(16, screen.height * 0.52),
-        to: Offset(screen.width * 0.54, screen.height * 0.56),
-        steps: 38,
-        holdBeforeRelease: const Duration(milliseconds: 500),
+        from: const Offset(14, 380),
+        to: Offset(screen.width * 0.54, 420),
+        steps: 34,
+        holdBeforeRelease: const Duration(milliseconds: 450),
         onMidHold: () => _emit('MID_DRAG'),
       );
       await Future<void>.delayed(const Duration(milliseconds: 1200));

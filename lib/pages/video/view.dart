@@ -535,11 +535,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                         : padding.top;
                     Widget? statusBackground;
                     if (isPortrait) {
+                      final route = ModalRoute.of(context);
+                      final cachedCoverProvider =
+                          route is LiquidGlassZoomPageRoute
+                          ? route.zoomOrigin?.coverImageProvider
+                          : null;
                       final Widget ambientBackdrop = ClipRect(
                         child: LiveVideoAmbientBackdrop(
                           plPlayerController:
                               videoDetailController.plPlayerController,
                           coverUrl: coverUrl,
+                          initialCoverProvider: cachedCoverProvider,
                           isDark: isDark,
                           surfaceColor: colorScheme.surface,
                           scrollRatio: scrollRatio,

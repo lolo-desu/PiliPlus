@@ -16,12 +16,14 @@ let fps: Int32 = 30
 let totalFrames = 300 // 10 seconds
 
 let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+writer.shouldOptimizeForNetworkUse = true
 let settings: [String: Any] = [
     AVVideoCodecKey: AVVideoCodecType.h264,
     AVVideoWidthKey: width,
     AVVideoHeightKey: height,
 ]
 let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+input.expectsMediaDataInRealTime = false
 let attrs: [String: Any] = [
     kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
     kCVPixelBufferWidthKey as String: width,

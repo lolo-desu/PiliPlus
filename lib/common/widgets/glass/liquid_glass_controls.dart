@@ -1359,7 +1359,7 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
       final absDx = dx.abs();
       final absDy = dy.abs();
       final dist = delta.distance;
-      if (dist < 7.0) return;
+      if (dist < 4.5) return;
 
       final downX = _downPos.dx;
       final downY = _downPos.dy;
@@ -1374,15 +1374,15 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
           downX <= screenSize.width * 0.82;
       final inBody = downY > videoBottom;
 
-      // 1) Left-edge swipe right (low 8pt threshold — wins cleanly over
-      //    PLVideoPlayer ScaleGestureRecognizer & TabBarView)
-      if (inLeftEdge && dx > 8.0 && absDx > absDy * 0.85) {
+      // 1) Left-edge swipe right (ultra-responsive 5pt threshold — wins cleanly
+      //    over PLVideoPlayer, TabBarView & child LongPressGestureRecognizers)
+      if (inLeftEdge && dx > 5.0 && absDx > absDy * 0.80) {
         _accept(_DismissAxis.leftEdge, delta);
         return;
       }
 
       // 2) Right-edge swipe left
-      if (inRightEdge && dx < -8.0 && absDx > absDy * 0.85) {
+      if (inRightEdge && dx < -5.0 && absDx > absDy * 0.80) {
         _accept(_DismissAxis.rightEdge, delta);
         return;
       }

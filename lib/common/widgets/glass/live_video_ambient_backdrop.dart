@@ -32,6 +32,7 @@ class LiveVideoAmbientBackdrop extends StatefulWidget {
     super.key,
     required this.plPlayerController,
     required this.coverUrl,
+    this.initialCoverProvider,
     required this.isDark,
     required this.surfaceColor,
     required this.scrollRatio,
@@ -40,6 +41,7 @@ class LiveVideoAmbientBackdrop extends StatefulWidget {
 
   final PlPlayerController plPlayerController;
   final String coverUrl;
+  final ImageProvider? initialCoverProvider;
   final bool isDark;
   final Color surfaceColor;
   final double scrollRatio;
@@ -119,13 +121,19 @@ class _LiveVideoAmbientBackdropState extends State<LiveVideoAmbientBackdrop>
   }
 
   void _resolveCoverColors(String rawUrl, {bool force = false}) {
-    if (rawUrl.isEmpty) return;
-    final resolved = ImageUtils.thumbnailUrl(rawUrl, 1);
-    if (!force && resolved == _loadedCoverUrl) return;
-    _loadedCoverUrl = resolved;
+    final provider =
+        widget.initialCoverProvider ??
+        (rawUrl.isNotEmpty
+            ? CachedNetworkImageProvider(ImageUtils.thumbnailUrl(rawUrl, 1))
+            : null);
+    if (provider == null) return;
+    final key = rawUrl.isNotEmpty
+        ? ImageUtils.thumbnailUrl(rawUrl, 1)
+        : provider.hashCode.toString();
+    if (!force && key == _loadedCoverUrl) return;
+    _loadedCoverUrl = key;
     _detachCoverStream();
 
-    final provider = CachedNetworkImageProvider(resolved);
     final stream = provider.resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener(
       (ImageInfo info, bool synchronousCall) {
