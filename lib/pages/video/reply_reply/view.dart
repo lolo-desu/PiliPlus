@@ -5,6 +5,8 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
 import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
+import 'package:PiliPlus/common/widgets/scaffold/bottom_sheet.dart'
+    show kBottomSheetDragHeight;
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/simple_colored_box.dart';
@@ -307,8 +309,11 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
 
   Widget _sortWidget(ColorScheme colorScheme) {
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
+    final isDark = theme.brightness == Brightness.dark;
     return SliverPinnedHeader(
-      backgroundColor: isGlassSheet ? Colors.transparent : colorScheme.surface,
+      backgroundColor: isGlassSheet
+          ? (isDark ? const Color(0xF518181C) : const Color(0xF5F2F2F7))
+          : colorScheme.surface,
       child: Padding(
         padding: const .fromLTRB(12, 2.5, 6, 2.5),
         child: Row(
@@ -493,6 +498,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   void _showDialogue(BuildContext context, ReplyInfo replyItem) {
     MiniScaffold.of(context).showBottomSheet(
       constraints: const BoxConstraints(),
+      dragHeight: NativeIOSGlass.isIOS ? 84.0 : kBottomSheetDragHeight,
       (context) => VideoReplyReplyPanel(
         oid: replyItem.oid.toInt(),
         rpid: replyItem.root.toInt(),

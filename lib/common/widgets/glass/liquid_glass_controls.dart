@@ -742,7 +742,10 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     if (_isTransitioning.value != transitioning) {
       _isTransitioning.value = transitioning;
     }
-    if (!_heavyChildMounted.value && val >= 0.90) {
+    if (!_heavyChildMounted.value && val >= 0.02) {
+      // Mount VideoDetailPageV right after Frame 0 paints (t ~ 16ms) so all
+      // Bilibili HTTP requests (video URL, intro, related, comments) and
+      // player setup run IN PARALLEL with the 500ms opening zoom animation!
       _heavyChildMounted.value = true;
     }
     final key = _originData?.cardKey;
@@ -1438,6 +1441,7 @@ class LiquidGlassDismissiblePage extends StatefulWidget {
     this.videoBottom,
     this.canSwipeRightFromBody,
     this.canPullDownFromBody,
+    this.isBodySheetOpen,
   });
 
   final Widget child;
@@ -1448,6 +1452,7 @@ class LiquidGlassDismissiblePage extends StatefulWidget {
   final double? videoBottom;
   final bool Function()? canSwipeRightFromBody;
   final bool Function()? canPullDownFromBody;
+  final bool Function()? isBodySheetOpen;
 
   @override
   State<LiquidGlassDismissiblePage> createState() =>
@@ -1580,6 +1585,7 @@ class _LiquidGlassDismissiblePageState
                   ..videoBottom = widget.videoBottom ?? widget.topPullBand
                   ..canSwipeRightFromBody = widget.canSwipeRightFromBody
                   ..canPullDownFromBody = widget.canPullDownFromBody
+                  ..isBodySheetOpen = widget.isBodySheetOpen
                   ..onStart = _onGestureStart
                   ..onUpdate = _onGestureUpdate
                   ..onEnd = _onGestureEnd
@@ -1601,6 +1607,7 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
   double videoBottom = 320.0;
   bool Function()? canSwipeRightFromBody;
   bool Function()? canPullDownFromBody;
+  bool Function()? isBodySheetOpen;
 
   void Function(_DismissAxis axis, Offset initialDelta)? onStart;
   void Function(Offset totalDelta)? onUpdate;
@@ -1658,6 +1665,16 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
           downX >= screenSize.width * 0.18 &&
           downX <= screenSize.width * 0.82;
       final inBody = downY > videoBottom;
+      final sheetOpen = isBodySheetOpen?.call() ?? false;
+
+      // When a MiniScaffold bottom sheet (e.g. 评论详情 / 选集 / 简介 / AI总结)
+      // is open, NEVER hijack pull-down or body drags — let the bottom sheet's
+      // own drag-to-dismiss handle them cleanly without dragging the video page!
+      if (sheetOpen && (inBody || dy > 4.0)) {
+        resolve(GestureDisposition.rejected);
+        _reset();
+        return;
+      }
 
       // 1) Left-edge swipe right (ultra-responsive 5pt threshold — wins cleanly
       //    over PLVideoPlayer, TabBarView & child LongPressGestureRecognizers)

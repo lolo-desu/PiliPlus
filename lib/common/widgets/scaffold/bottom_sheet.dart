@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:flutter/gestures.dart' show VerticalDragGestureRecognizer;
@@ -104,25 +106,40 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
           : effectiveRadius;
 
       if (NativeIOSGlass.isIOS && widget.enableBackdropBlur && !reduce) {
-        content = Stack(
-          fit: StackFit.passthrough,
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: NativeIOSGlassBackdrop(
-                variant: LiquidGlassVariant.regular,
-                isDark: glass.isDark,
-                isCapsule: false,
-                borderRadius: sheetRadius,
-                reduceTransparency: reduce,
-                reducedFillColor: spec.reducedFillColor,
+        // Use clean Apple iOS 26 frosted sheet material instead of UIGlassEffect
+        // (UIGlassEffect is meant for small floating controls and casts a
+        // strong refractive edge halo/glow around large content sheets).
+        final sheetFill = glass.isDark
+            ? const Color(0xEC18181C)
+            : const Color(0xF2F2F2F7);
+        final sheetRim = glass.isDark
+            ? Colors.white.withValues(alpha: 0.14)
+            : Colors.black.withValues(alpha: 0.06);
+        content = DecoratedBox(
+          decoration: ShapeDecoration(
+            shape: RoundedSuperellipseBorder(
+              borderRadius: sheetRadius,
+              side: BorderSide(color: sheetRim, width: 0.5),
+            ),
+            shadows: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: glass.isDark ? 0.36 : 0.12),
+                blurRadius: 20,
+                offset: const Offset(0, -4),
+                spreadRadius: -4,
+              ),
+            ],
+          ),
+          child: ClipRSuperellipse(
+            borderRadius: sheetRadius,
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+              child: ColoredBox(
+                color: sheetFill,
+                child: content,
               ),
             ),
-            ClipRSuperellipse(
-              borderRadius: sheetRadius,
-              child: content,
-            ),
-          ],
+          ),
         );
       } else {
         content = DecoratedBox(

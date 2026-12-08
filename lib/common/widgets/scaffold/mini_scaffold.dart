@@ -31,6 +31,8 @@ class MiniScaffoldState extends State<MiniScaffold>
     with TickerProviderStateMixin {
   PersistentBottomSheetController? _currentBottomSheet;
 
+  bool get hasBottomSheet => _currentBottomSheet != null;
+
   void _closeCurrentBottomSheet() {
     if (_currentBottomSheet != null) {
       if (!_currentBottomSheet!.isLocalHistoryEntry) {

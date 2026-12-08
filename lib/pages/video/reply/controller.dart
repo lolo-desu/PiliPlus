@@ -67,7 +67,7 @@ class VideoReplyController extends ReplyController<MainListReply>
   void replyReply(ReplyInfo replyItem, int? id) {
     videoCtr.childKey.currentState?.showBottomSheet(
       constraints: const BoxConstraints(),
-      dragHeight: NativeIOSGlass.isIOS ? 68.0 : kBottomSheetDragHeight,
+      dragHeight: NativeIOSGlass.isIOS ? 84.0 : kBottomSheetDragHeight,
       (context) => VideoReplyReplyPanel(
         id: id,
         oid: replyItem.oid.toInt(),

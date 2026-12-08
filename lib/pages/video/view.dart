@@ -1439,8 +1439,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           videoBottom: topBarH + videoDetailController.minVideoHeight,
           canSwipeRightFromBody: () => videoDetailController.tabCtr.index == 0,
           canPullDownFromBody: () =>
-              !videoDetailController.scrollCtr.hasClients ||
-              videoDetailController.scrollCtr.offset <= 2.0,
+              !(videoDetailController.childKey.currentState?.hasBottomSheet ??
+                  false) &&
+              (!videoDetailController.scrollCtr.hasClients ||
+                  videoDetailController.scrollCtr.offset <= 2.0),
+          isBodySheetOpen: () =>
+              videoDetailController.childKey.currentState?.hasBottomSheet ??
+              false,
           onDismiss: Get.back,
           child: pageBody,
         );
