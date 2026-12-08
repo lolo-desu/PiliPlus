@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/assets.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/models_new/video/video_detail/episode.dart';
 import 'package:PiliPlus/models_new/video/video_detail/ugc_season.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
@@ -63,18 +64,38 @@ class _SeasonPanelState extends State<SeasonPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final isIOS = NativeIOSGlass.isIOS;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardRadius = BorderRadius.all(Radius.circular(isIOS ? 14 : 6));
+    final cardColor = isIOS
+        ? (isDark
+              ? Colors.white.withValues(alpha: 0.09)
+              : Colors.white.withValues(alpha: 0.76))
+        : colorScheme.onInverseSurface;
+    final cardShape = isIOS
+        ? RoundedSuperellipseBorder(
+            borderRadius: cardRadius,
+            side: BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.15)
+                  : Colors.white.withValues(alpha: 0.88),
+              width: 0.6,
+            ),
+          )
+        : RoundedRectangleBorder(borderRadius: cardRadius);
     return Padding(
       padding: const .only(top: 8, left: 2, right: 2),
       child: Material(
-        color: colorScheme.onInverseSurface,
-        borderRadius: const .all(.circular(6)),
+        color: cardColor,
+        shape: cardShape,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: const .all(.circular(6)),
+          borderRadius: cardRadius,
           onTap: widget.canTap
               ? () => widget.showEpisodes(type: .season)
               : null,
           child: Padding(
-            padding: const .fromLTRB(8, 12, 8, 12),
+            padding: const .fromLTRB(12, 12, 10, 12),
             child: Row(
               children: [
                 Expanded(

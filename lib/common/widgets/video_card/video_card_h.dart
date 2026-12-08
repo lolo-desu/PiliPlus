@@ -42,6 +42,7 @@ class VideoCardH extends StatelessWidget {
       clipBehavior: .none,
       children: [
         LiquidGlassCard(
+          translucent: true,
           margin: const .symmetric(
             horizontal: Style.safeSpace,
             vertical: 3.5,

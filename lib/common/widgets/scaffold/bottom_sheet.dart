@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/glass/glass.dart';
@@ -115,33 +116,44 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
           : effectiveRadius;
 
       if (NativeIOSGlass.isIOS) {
-        // Elevated Apple iOS 26 sheet surface (#FFFFFF Light / #1C1C1E Dark)
-        // using standard ClipRRect (avoids Impeller ClipRSuperellipse narrow
-        // horizontal strip corruption in nested scroll sheets) and clean 6pt
-        // top clearance with zero clipped upward shadow so the rounded top
-        // corners never pinch against the collapsed toolbar's straight edge.
-        final sheetFill = glass.isDark
-            ? const Color(0xFF1C1C1E)
-            : Colors.white;
+        // Subtle frosted iOS 26 sheet glass (BackdropFilter + high-legibility
+        // frosted tint + crisp 0.6pt specular top rim — zero UIGlassEffect
+        // halo, zero ClipRSuperellipse, clean 6pt top clearance so rounded
+        // corners never pinch against the collapsed toolbar).
+        final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
+        final sheetFill = reduce
+            ? (glass.isDark ? const Color(0xF51C1C1E) : const Color(0xF5FFFFFF))
+            : (glass.isDark
+                  ? const Color(0xD81A1A1F)
+                  : const Color(0xDEFFFFFF));
         final sheetRim = glass.isDark
-            ? Colors.white.withValues(alpha: 0.12)
-            : Colors.black.withValues(alpha: 0.08);
+            ? Colors.white.withValues(alpha: 0.16)
+            : Colors.white.withValues(alpha: 0.82);
         const iosSheetRadius = BorderRadius.vertical(top: Radius.circular(24));
+        Widget sheetInner = ColoredBox(
+          color: sheetFill,
+          child: content,
+        );
+        if (widget.enableBackdropBlur && !reduce) {
+          sheetInner = BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+            child: sheetInner,
+          );
+        }
         content = Padding(
           padding: const EdgeInsets.only(top: 6),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: sheetFill,
               borderRadius: iosSheetRadius,
               border: Border(
-                top: BorderSide(color: sheetRim, width: 0.5),
-                left: BorderSide(color: sheetRim, width: 0.5),
-                right: BorderSide(color: sheetRim, width: 0.5),
+                top: BorderSide(color: sheetRim, width: 0.6),
+                left: BorderSide(color: sheetRim, width: 0.6),
+                right: BorderSide(color: sheetRim, width: 0.6),
               ),
             ),
             child: ClipRRect(
               borderRadius: iosSheetRadius,
-              child: content,
+              child: sheetInner,
             ),
           ),
         );

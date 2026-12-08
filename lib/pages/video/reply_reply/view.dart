@@ -149,9 +149,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     Widget child() => enableSlide ? slideList() : buildList();
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
     final isDark = theme.brightness == Brightness.dark;
-    final sheetBg = isGlassSheet
-        ? (isDark ? const Color(0xFF1C1C1E) : Colors.white)
-        : theme.canvasColor;
+    final sheetBg = isGlassSheet ? Colors.transparent : theme.canvasColor;
     return SimpleColoredBox(
       color: sheetBg,
       child: MiniScaffold(
@@ -316,12 +314,21 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.all(Radius.circular(16)),
-            child: ColoredBox(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
               color: isDark
-                  ? const Color(0xFF2C2C2E)
-                  : const Color(0xFFF2F2F7),
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.black.withValues(alpha: 0.045),
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.13)
+                    : Colors.black.withValues(alpha: 0.05),
+                width: 0.5,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
               child: replyItem,
             ),
           ),
@@ -346,7 +353,9 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
     final isDark = theme.brightness == Brightness.dark;
     if (isGlassSheet) {
-      final headerBg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+      final headerBg = isDark
+          ? const Color(0xE01A1A1F)
+          : const Color(0xEBFFFFFF);
       final subtleFill = isDark
           ? Colors.white.withValues(alpha: 0.08)
           : Colors.black.withValues(alpha: 0.055);

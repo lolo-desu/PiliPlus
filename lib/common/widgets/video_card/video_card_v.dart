@@ -133,7 +133,16 @@ class VideoCardV extends StatelessWidget {
                 coverUrl: cover,
                 coverImageProvider: cachedCover,
                 title: videoItem.title,
-                ownerName: videoItem.owner.name,
+                ownerName: videoItem.owner.name?.toString(),
+                durationText: videoItem.duration > 0
+                    ? DurationUtils.formatDuration(videoItem.duration)
+                    : null,
+                viewCount: videoItem.stat.view,
+                danmakuCount: videoItem.goto != 'picture'
+                    ? videoItem.stat.danmu
+                    : null,
+                badgeText: videoItem.rcmdReason,
+                isFollowed: videoItem.isFollowed,
                 coverAspectRatio: Style.aspectRatio,
                 cardRadius: 16.0,
                 cardKey: cardKey,

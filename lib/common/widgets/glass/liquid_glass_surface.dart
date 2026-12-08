@@ -515,6 +515,7 @@ class LiquidGlassCard extends StatelessWidget {
     this.onSecondaryTap,
     this.clipBehavior = Clip.antiAlias,
     this.useNativeGlass = false,
+    this.translucent = false,
   });
 
   final Widget child;
@@ -527,6 +528,7 @@ class LiquidGlassCard extends StatelessWidget {
   final VoidCallback? onSecondaryTap;
   final Clip clipBehavior;
   final bool useNativeGlass;
+  final bool translucent;
 
   @override
   Widget build(BuildContext context) {
@@ -566,10 +568,27 @@ class LiquidGlassCard extends StatelessWidget {
       );
     }
 
+    final useTranslucent = translucent && NativeIOSGlass.isIOS && !reduce;
+    final cardColor = color ??
+        (useTranslucent
+            ? (glass.isDark
+                  ? Colors.white.withValues(alpha: 0.085)
+                  : Colors.white.withValues(alpha: 0.74))
+            : glass.cardColor);
+    final cardSide = useTranslucent
+        ? BorderSide(
+            color: glass.isDark
+                ? Colors.white.withValues(alpha: 0.14)
+                : Colors.white.withValues(alpha: 0.88),
+            width: 0.6,
+          )
+        : BorderSide.none;
+
     Widget card = Material(
-      color: color ?? glass.cardColor,
+      color: cardColor,
       shape: RoundedSuperellipseBorder(
         borderRadius: borderRadius,
+        side: cardSide,
       ),
       clipBehavior: clipBehavior,
       child: inner,
@@ -715,24 +734,35 @@ class LiquidGlassModalContainer extends StatelessWidget {
     }
     if (NativeIOSGlass.isIOS) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
-      final fill = isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
+      final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
+      // True frosted translucent Apple Control Center Liquid Glass for
+      // in-player popup sheets & modal cards (zero UIGlassEffect edge halo,
+      // crisp specular rim, translucent frosted blur over playing video!).
+      final fill = reduce
+          ? (isDark ? const Color(0xF51C1C1E) : const Color(0xF5F2F2F7))
+          : (isDark ? const Color(0xB818181D) : const Color(0xCCF6F6FA));
       final rim = isDark
-          ? Colors.white.withValues(alpha: 0.14)
-          : Colors.black.withValues(alpha: 0.06);
-      Widget container = ClipRSuperellipse(
+          ? Colors.white.withValues(alpha: 0.20)
+          : Colors.white.withValues(alpha: 0.85);
+      Widget inner = ColoredBox(
+        color: fill,
+        child: padding != null ? Padding(padding: padding!, child: body) : body,
+      );
+      if (enableBlur && !reduce) {
+        inner = BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: inner,
+        );
+      }
+      Widget container = ClipRRect(
         borderRadius: borderRadius,
-        child: ColoredBox(
-          color: fill,
-          child: padding != null ? Padding(padding: padding!, child: body) : body,
-        ),
+        child: inner,
       );
       container = DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: RoundedSuperellipseBorder(
-            borderRadius: borderRadius,
-            side: BorderSide(color: rim, width: 0.5),
-          ),
-          shadows: [
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          border: Border.all(color: rim, width: 0.6),
+          boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.14),
               blurRadius: 26,

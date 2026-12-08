@@ -320,6 +320,7 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
                 );
                 if (NativeIOSGlass.isIOS) {
                   child = LiquidGlassCard(
+                    translucent: true,
                     margin: const EdgeInsets.fromLTRB(12, 5, 12, 5),
                     borderRadius: const BorderRadius.all(Radius.circular(18)),
                     child: child,

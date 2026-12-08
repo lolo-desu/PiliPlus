@@ -1,9 +1,13 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, lerpDouble;
 
+import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
 import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
+import 'package:PiliPlus/common/widgets/stat/stat.dart';
+import 'package:PiliPlus/models/common/badge_type.dart';
+import 'package:PiliPlus/models/common/stat_type.dart';
 import 'package:flutter/gestures.dart'
     show
         GestureDisposition,
@@ -463,6 +467,11 @@ class LiquidGlassZoomOriginData {
     this.coverImageProvider,
     this.title,
     this.ownerName,
+    this.durationText,
+    this.viewCount,
+    this.danmakuCount,
+    this.badgeText,
+    this.isFollowed = false,
     this.coverAspectRatio = 16.0 / 10.0,
     this.cardRadius = 16.0,
     this.cardKey,
@@ -474,6 +483,11 @@ class LiquidGlassZoomOriginData {
   final ImageProvider? coverImageProvider;
   final String? title;
   final String? ownerName;
+  final String? durationText;
+  final dynamic viewCount;
+  final dynamic danmakuCount;
+  final String? badgeText;
+  final bool isFollowed;
   final double coverAspectRatio;
   final double cardRadius;
   final Object? cardKey;
@@ -511,6 +525,11 @@ abstract final class LiquidGlassZoomOrigin {
     ImageProvider? coverImageProvider,
     String? title,
     String? ownerName,
+    String? durationText,
+    dynamic viewCount,
+    dynamic danmakuCount,
+    String? badgeText,
+    bool isFollowed = false,
     double coverAspectRatio = 16.0 / 10.0,
     double cardRadius = 16.0,
     Object? cardKey,
@@ -539,6 +558,11 @@ abstract final class LiquidGlassZoomOrigin {
       coverImageProvider: coverImageProvider,
       title: title,
       ownerName: ownerName,
+      durationText: durationText,
+      viewCount: viewCount,
+      danmakuCount: danmakuCount,
+      badgeText: badgeText,
+      isFollowed: isFollowed,
       coverAspectRatio: coverAspectRatio,
       cardRadius: cardRadius,
       cardKey: cardKey,
@@ -1259,22 +1283,24 @@ class _CardMorphShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardSurface = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.black.withValues(alpha: 0.07);
-    final titleColor = isDark ? Colors.white : const Color(0xFF1C1C1E);
-    final metaColor = isDark
-        ? Colors.white.withValues(alpha: 0.62)
-        : Colors.black.withValues(alpha: 0.54);
+    final theme = Theme.of(context);
+    final glass = LiquidGlassTheme.of(context);
+    final cardSurface = glass.cardColor;
+    final titleStyle =
+        (theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14)).copyWith(
+          height: 1.38,
+          color: theme.colorScheme.onSurface,
+          decoration: TextDecoration.none,
+        );
+    final metaColor = theme.colorScheme.outline;
+    final ownerFontSize = theme.textTheme.labelMedium?.fontSize ?? 12.0;
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: cardSurface,
+    return Material(
+      color: cardSurface,
+      shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.all(Radius.circular(radius)),
-        border: Border.all(color: borderColor, width: 0.6),
       ),
+      clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
@@ -1282,52 +1308,121 @@ class _CardMorphShell extends StatelessWidget {
             constraints.maxHeight * 0.72,
             w / origin.coverAspectRatio,
           );
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          final hasStats =
+              origin.viewCount != null || origin.danmakuCount != null;
+          return Stack(
+            clipBehavior: Clip.none,
             children: [
-              SizedBox(
-                width: w,
-                height: math.max(1.0, coverH),
-                child: Image(
-                  image: origin.coverImageProvider!,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                ),
-              ),
-              if (constraints.maxHeight - coverH > 26)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: w,
+                    height: math.max(1.0, coverH),
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        if (origin.title?.isNotEmpty == true)
-                          Text(
-                            origin.title!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              height: 1.3,
-                              color: titleColor,
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        const Spacer(),
-                        if (origin.ownerName?.isNotEmpty == true)
-                          Text(
-                            origin.ownerName!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              color: metaColor,
-                              decoration: TextDecoration.none,
-                            ),
+                        Image(
+                          image: origin.coverImageProvider!,
+                          fit: BoxFit.cover,
+                          gaplessPlayback: true,
+                        ),
+                        if (origin.durationText?.isNotEmpty == true)
+                          PBadge(
+                            bottom: 6,
+                            right: 7,
+                            size: PBadgeSize.small,
+                            type: PBadgeType.gray,
+                            text: origin.durationText,
                           ),
                       ],
+                    ),
+                  ),
+                  if (constraints.maxHeight - coverH > 26)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: origin.title?.isNotEmpty == true
+                                  ? Text(
+                                      origin.title!,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: titleStyle,
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                            if (hasStats)
+                              Row(
+                                children: [
+                                  if (origin.viewCount != null)
+                                    StatWidget(
+                                      type: StatType.play,
+                                      value: origin.viewCount,
+                                    ),
+                                  if (origin.danmakuCount != null) ...[
+                                    const SizedBox(width: 4),
+                                    StatWidget(
+                                      type: StatType.danmaku,
+                                      value: origin.danmakuCount,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            Row(
+                              spacing: 2,
+                              children: [
+                                if (origin.badgeText?.isNotEmpty == true)
+                                  PBadge(
+                                    text: origin.badgeText,
+                                    isStack: false,
+                                    size: PBadgeSize.small,
+                                    type: PBadgeType.secondary,
+                                  ),
+                                if (origin.isFollowed)
+                                  const PBadge(
+                                    text: '已关注',
+                                    isStack: false,
+                                    size: PBadgeSize.small,
+                                    type: PBadgeType.secondary,
+                                  ),
+                                if (origin.ownerName?.isNotEmpty == true)
+                                  Expanded(
+                                    child: Text(
+                                      origin.ownerName!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        height: 1.5,
+                                        fontSize: ownerFontSize,
+                                        color: metaColor,
+                                        decoration: TextDecoration.none,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(width: 10),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (constraints.maxHeight - coverH > 34)
+                Positioned(
+                  right: -3,
+                  bottom: 0,
+                  width: 29,
+                  height: 29,
+                  child: Center(
+                    child: Icon(
+                      Icons.more_vert_outlined,
+                      size: 17,
+                      color: metaColor,
                     ),
                   ),
                 ),

@@ -39,13 +39,15 @@ class SimpleScaffold extends StatelessWidget {
       );
     }
 
-    final effectiveBody = glassAppBar != null
-        ? MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: body,
-          )
-        : body;
+    // ALWAYS keep MediaQuery.removePadding in the widget tree (toggling only
+    // `removeTop`) so toggling appBar between null and non-null (e.g. exiting
+    // landscape fullscreen on VideoDetailPageV) NEVER reparents `body` or its
+    // GlobalKeys!
+    final effectiveBody = MediaQuery.removePadding(
+      context: context,
+      removeTop: glassAppBar != null,
+      child: body,
+    );
 
     final scaffoldContent = Material(
       color: backgroundColor ?? Colors.transparent,

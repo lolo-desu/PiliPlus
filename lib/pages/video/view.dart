@@ -616,7 +616,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             },
             body: MiniScaffold(
               key: videoDetailController.childKey,
-              body: NativeIOSGlass.isIOS && isPortrait
+              // Keep ONE constant Stack tree shape on iOS regardless of
+              // transient `isPortrait` flips during landscape fullscreen exit
+              // so GlobalKeys (`videoIntroKey`, `videoReplyPanelKey`,
+              // `videoRelatedKey`) are NEVER reparented on orientation change!
+              body: NativeIOSGlass.isIOS
                   ? Stack(
                       fit: StackFit.expand,
                       children: [

@@ -389,7 +389,10 @@ class _EpisodePanelState extends State<EpisodePanel>
       ],
     );
     if (!_isSidePanel && !widget.isModal) {
-      return ColoredBox(color: colorScheme.surface, child: child);
+      return ColoredBox(
+        color: NativeIOSGlass.isIOS ? Colors.transparent : colorScheme.surface,
+        child: child,
+      );
     }
     return child;
   }

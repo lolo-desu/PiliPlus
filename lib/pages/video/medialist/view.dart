@@ -4,6 +4,7 @@ import 'package:PiliPlus/common/widgets/badge.dart';
 import 'package:PiliPlus/common/widgets/button/icon_button.dart';
 import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/image_save.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/stat/stat.dart';
@@ -81,7 +82,9 @@ class _MediaListPanelState extends State<MediaListPanel>
   @override
   Widget buildPage() {
     return Material(
-      color: theme.colorScheme.surface,
+      color: NativeIOSGlass.isIOS
+          ? Colors.transparent
+          : theme.colorScheme.surface,
       child: Column(
         children: [
           Container(
