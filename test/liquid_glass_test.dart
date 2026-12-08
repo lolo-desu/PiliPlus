@@ -264,6 +264,98 @@ void main() {
         expect(disposeCount, equals(1));
       },
     );
+
+    testWidgets(
+      'Mid-open left-edge swipe interrupt & programmatic pop never deadlock Navigator',
+      (tester) async {
+        final navKey = GlobalKey<NavigatorState>();
+        int homeTapCount = 0;
+
+        final darkScheme = ColorScheme.fromSeed(
+          seedColor: const Color(0xFFFF6699),
+          brightness: Brightness.dark,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navKey,
+            theme: ThemeData(
+              useMaterial3: true,
+              colorScheme: darkScheme,
+              extensions: [LiquidGlassTheme.fromColorScheme(darkScheme)],
+            ),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      homeTapCount++;
+                      Navigator.of(context).push(
+                        LiquidGlassZoomPageRoute<void>(
+                          page: () => const Scaffold(
+                            body: Center(child: Text('MidOpen Video')),
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Open MidOpen'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // 1) Start opening, interrupt MID-FLIGHT (t = 140ms) with left-edge swipe right -> release to pop
+        await tester.tap(find.text('Open MidOpen'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 140));
+        expect(find.text('MidOpen Video'), findsOneWidget);
+
+        final interrupt = await tester.startGesture(const Offset(12, 300));
+        await interrupt.moveBy(const Offset(24, 4));
+        await tester.pump(const Duration(milliseconds: 16));
+        await interrupt.moveBy(const Offset(90, 12));
+        await tester.pump(const Duration(milliseconds: 16));
+        await interrupt.up();
+        await tester.pumpAndSettle();
+
+        expect(find.text('MidOpen Video'), findsNothing);
+        expect(navKey.currentState!.userGestureInProgress, isFalse);
+        expect(LiquidGlassZoomOrigin.activeHiddenCardKey.value, isNull);
+
+        // Verify Home is 100% unlocked & responsive (can open again immediately!)
+        await tester.tap(find.text('Open MidOpen'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 140));
+        expect(homeTapCount, equals(2));
+        expect(find.text('MidOpen Video'), findsOneWidget);
+
+        // 2) Interrupt MID-FLIGHT with small drag -> release to CANCEL (spring back to 1.0)
+        final cancelDrag = await tester.startGesture(const Offset(12, 300));
+        await cancelDrag.moveBy(const Offset(14, 2));
+        await tester.pump(const Duration(milliseconds: 16));
+        await cancelDrag.up();
+        await tester.pumpAndSettle();
+
+        expect(find.text('MidOpen Video'), findsOneWidget);
+        expect(navKey.currentState!.userGestureInProgress, isFalse);
+
+        // 3) Pop cleanly and then verify programmatic mid-open pop
+        navKey.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('MidOpen Video'), findsNothing);
+
+        await tester.tap(find.text('Open MidOpen'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        navKey.currentState!.pop();
+        await tester.pumpAndSettle();
+
+        expect(find.text('MidOpen Video'), findsNothing);
+        expect(navKey.currentState!.userGestureInProgress, isFalse);
+        expect(LiquidGlassZoomOrigin.activeHiddenCardKey.value, isNull);
+      },
+    );
   });
 }
 

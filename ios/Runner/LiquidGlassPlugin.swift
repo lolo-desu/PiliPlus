@@ -726,6 +726,7 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
   private var labels: [String] = []
   private var selectedIndex: Int = 0
   private var isDark: Bool = false
+  private var glassAppliedForDark: Bool? = nil
   private var accentColor: UIColor = .systemPink
 
   var onSelect: ((Int) -> Void)?
@@ -867,7 +868,9 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
     let style: UIUserInterfaceStyle = isDark ? .dark : .light
     overrideUserInterfaceStyle = style
     outerGlassView.overrideUserInterfaceStyle = style
-    applyGlassEffect()
+    if glassAppliedForDark != isDark {
+      applyGlassEffect()
+    }
 
     if let newLabels = params["labels"] as? [String], newLabels != labels {
       labels = newLabels
@@ -887,6 +890,7 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
   }
 
   private func applyGlassEffect() {
+    glassAppliedForDark = isDark
     if #available(iOS 26.0, *) {
       let glass = UIGlassEffect(style: .regular)
       glass.isInteractive = true

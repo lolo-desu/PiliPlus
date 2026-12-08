@@ -23,6 +23,7 @@ import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/widget_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -156,6 +157,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
       child: MiniScaffold(
         body: widget.isVideoDetail
             ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (isGlassSheet)
                     SizedBox(
@@ -314,10 +316,170 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   Widget _sortWidget(ColorScheme colorScheme) {
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
     final isDark = theme.brightness == Brightness.dark;
+    if (isGlassSheet) {
+      final headerBg = isDark
+          ? const Color(0xFF141416)
+          : const Color(0xFFF2F2F7);
+      final subtleFill = isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.black.withValues(alpha: 0.055);
+      final hairline = isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.black.withValues(alpha: 0.06);
+      return SliverPinnedHeader(
+        backgroundColor: headerBg,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: hairline, width: 0.5)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+            child: Row(
+              spacing: 8,
+              children: [
+                Obx(() {
+                  final count = controller.count.value;
+                  return count != -1
+                      ? Text(
+                          '相关回复共${NumUtils.numFormat(count)}条',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        )
+                      : const SizedBox.shrink();
+                }),
+                Obx(() {
+                  final _ = controller.replyTree.value;
+                  final active = controller.showReplyTree;
+                  final loadingTree =
+                      controller.inFetchReply && controller.progress.value < 1.0;
+                  return GestureDetector(
+                    onTap: () {
+                      NativeIOSGlass.hapticSelection();
+                      if (controller.replyTree.rawValue != null) {
+                        controller
+                          ..showReplyTree = !controller.showReplyTree
+                          ..replyTree.refresh();
+                        return;
+                      }
+
+                      if (controller.isEnd && controller.foldCard == null) {
+                        controller.buildTree();
+                      } else if (controller.inFetchReply) {
+                        SmartDialog.showToast('正在拉取评论，请稍后');
+                      } else {
+                        if (controller.foldCard != null) {
+                          controller.nextReplyRound();
+                          return;
+                        }
+                        final count = controller.count.rawValue;
+                        if (count != -1) {
+                          final total = (count / 20).ceil();
+                          final remain = total - (controller.page - 1);
+                          if (remain < 5) {
+                            controller.nextReplyRound();
+                            return;
+                          }
+                        }
+                        showConfirmDialog(
+                          context: context,
+                          title: const Text('是否加载全部评论以显示线程化评论？'),
+                          content: const Text('这将消耗一定流量\n且可能导致IP或账号风控'),
+                          onConfirm: controller.nextReplyRound,
+                        );
+                      }
+                    },
+                    child: Container(
+                      height: 28,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? colorScheme.primary.withValues(
+                                alpha: isDark ? 0.24 : 0.14,
+                              )
+                            : subtleFill,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 4,
+                        children: [
+                          if (loadingTree)
+                            CupertinoActivityIndicator(
+                              radius: 6.5,
+                              color: colorScheme.primary,
+                            )
+                          else
+                            Icon(
+                              Icons.account_tree_outlined,
+                              size: 14,
+                              color: active
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                          Text(
+                            '分层',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: active
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: active
+                                  ? colorScheme.primary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                const Spacer(),
+                GestureDetector(
+                  onTap: () {
+                    NativeIOSGlass.hapticSelection();
+                    controller.queryBySort();
+                  },
+                  child: Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: subtleFill,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        Icon(
+                          Icons.swap_vert_rounded,
+                          size: 14,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                        Obx(
+                          () => Text(
+                            controller.sortType.value.label,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return SliverPinnedHeader(
-      backgroundColor: isGlassSheet
-          ? (isDark ? const Color(0xFF141416) : const Color(0xFFF2F2F7))
-          : colorScheme.surface,
+      backgroundColor: colorScheme.surface,
       child: Padding(
         padding: const .fromLTRB(12, 2.5, 6, 2.5),
         child: Row(

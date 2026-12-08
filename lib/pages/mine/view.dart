@@ -124,7 +124,6 @@ class _MediaPageState extends CommonPageState<MinePage>
             .map(
               (e) => Expanded(
                 child: LiquidGlassCard(
-                  useNativeGlass: true,
                   borderRadius: const .all(.circular(20)),
                   onTap: e.onTap,
                   padding: const .symmetric(vertical: 14, horizontal: 4),
@@ -315,7 +314,6 @@ class _MediaPageState extends CommonPageState<MinePage>
       final isVip = userInfo.vipStatus != null && userInfo.vipStatus! > 0;
       final userStat = controller.userStat.value;
       return LiquidGlassCard(
-        useNativeGlass: true,
         margin: const .fromLTRB(14, 6, 14, 12),
         borderRadius: const .all(.circular(24)),
         child: Column(
@@ -674,8 +672,7 @@ class _MediaPageState extends CommonPageState<MinePage>
           ),
           trailing: LiquidGlassIconButton(
             size: 34,
-            sfSymbol: 'arrow.clockwise',
-            symbolSize: 15,
+            enableBlur: false,
             variant: LiquidGlassVariant.regular,
             tooltip: '刷新',
             onPressed: tabCtr.onRefresh,

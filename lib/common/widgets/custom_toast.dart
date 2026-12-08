@@ -15,6 +15,7 @@ class CustomToast extends StatelessWidget {
     final colorScheme = ColorScheme.of(context);
     final pill = LiquidGlassPill(
       variant: LiquidGlassVariant.prominent,
+      enableBlur: false,
       margin: .only(
         bottom: MediaQuery.viewPaddingOf(context).bottom + 30,
       ),

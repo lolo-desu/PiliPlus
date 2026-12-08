@@ -688,8 +688,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   double _lastVisualRadius = 0.0;
   Rect? _interruptBaseRect;
   double? _interruptBaseRadius;
-  Offset _interruptDragStart = Offset.zero;
-  bool _forwardInterruptActive = false;
+  bool _userGestureStartedByRoute = false;
 
   @override
   bool get opaque => false;
@@ -712,14 +711,28 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     } else {
       _refreshLiveOriginRect();
       final start = (controller?.value ?? 1.0).clamp(0.0, 1.0);
-      if (!_interactiveDismissing && start >= 0.999) {
-        _releaseProgress = 1.0;
-        _releaseOffset = Offset.zero;
+      final reverseSec = reverseTransitionDuration.inMilliseconds / 1000.0;
+      double durationSec = reverseSec;
+      if (!_interactiveDismissing) {
+        if (start >= 0.999) {
+          _interruptBaseRect = null;
+          _interruptBaseRadius = null;
+          _releaseProgress = 1.0;
+          _releaseOffset = Offset.zero;
+        } else if (_interruptBaseRect == null) {
+          // Programmatic Back / Get.back() tapped mid-open: smoothly reverse
+          // from the exact current mid-flight card rect back to the slot!
+          _interruptBaseRect = _lastVisualRect;
+          _interruptBaseRadius = _lastVisualRadius;
+          _releaseProgress = math.max(start, 0.05);
+          _releaseOffset = Offset.zero;
+          durationSec = math.max(0.20, reverseSec * start.clamp(0.35, 1.0));
+        }
       }
       return _FrameCappedSimulation(
         start: start,
         end: 0.0,
-        durationSec: reverseTransitionDuration.inMilliseconds / 1000.0,
+        durationSec: durationSec,
       );
     }
   }
@@ -789,6 +802,14 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
 
   @override
   void dispose() {
+    _interactiveDismissing = false;
+    if (_userGestureStartedByRoute) {
+      _userGestureStartedByRoute = false;
+      final nav = navigator;
+      if (nav != null && nav.userGestureInProgress) {
+        nav.didStopUserGesture();
+      }
+    }
     controller?.removeListener(_syncTransitionState);
     controller?.removeStatusListener(_syncStatusState);
     final key = _originData?.cardKey;
@@ -806,7 +827,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   bool startInteractiveDismiss() {
     final nav = navigator;
     final ctrl = controller;
-    if (nav == null || ctrl == null || !isCurrent) {
+    if (_interactiveDismissing || nav == null || ctrl == null || !isCurrent) {
       return false;
     }
     final wasForward = ctrl.status == AnimationStatus.forward && ctrl.value < 0.98;
@@ -824,6 +845,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     }
     if (!nav.userGestureInProgress) {
       nav.didStartUserGesture();
+      _userGestureStartedByRoute = true;
     }
     return true;
   }
@@ -854,21 +876,42 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   }) {
     final nav = navigator;
     final ctrl = controller;
-    if (!_interactiveDismissing || nav == null || ctrl == null) return;
+    if (!_interactiveDismissing) return;
+
+    _interactiveDismissing = false;
+    if (nav == null || ctrl == null) {
+      if (_userGestureStartedByRoute && nav != null && nav.userGestureInProgress) {
+        _userGestureStartedByRoute = false;
+        nav.didStopUserGesture();
+      }
+      return;
+    }
 
     _refreshLiveOriginRect();
-    _releaseProgress = ctrl.value.clamp(0.05, 1.0);
+    _releaseProgress = ctrl.value.clamp(0.08, 1.0);
     _releaseOffset = _dragOffset.value;
-    _interactiveDismissing = false;
 
-    if (shouldDismiss) {
+    void stopUserGesture() {
+      if (_userGestureStartedByRoute || nav.userGestureInProgress) {
+        _userGestureStartedByRoute = false;
+        if (nav.userGestureInProgress) {
+          nav.didStopUserGesture();
+        }
+      }
+    }
+
+    if (shouldDismiss && isCurrent && nav.canPop()) {
       // Lock the exact current visual rect as reverse-pop start rect!
       _interruptBaseRect = _lastVisualRect;
       _interruptBaseRadius = _lastVisualRadius;
+      if (ctrl.value < 0.08) {
+        ctrl.value = 0.08;
+      }
       NativeIOSGlass.hapticImpact('light');
-      nav.pop();
-      if (nav.userGestureInProgress) {
-        nav.didStopUserGesture();
+      try {
+        nav.pop();
+      } finally {
+        stopUserGesture();
       }
     } else {
       _interruptBaseRect = null;
@@ -883,9 +926,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
         _dragOffset.value = Offset.lerp(startOff, Offset.zero, frac)!;
       }
 
-      if (nav.userGestureInProgress) {
-        nav.didStopUserGesture();
-      }
+      stopUserGesture();
       ctrl.addListener(syncBack);
       ctrl
           .animateTo(
@@ -1098,90 +1139,94 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           ),
         );
 
-        final bool allowForwardInterrupt =
-            animation.status == AnimationStatus.forward &&
-            raw > 0.05 &&
-            !_interactiveDismissing;
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            IgnorePointer(
-              child: ColoredBox(
-                color: Colors.black.withValues(alpha: scrimAlpha),
-              ),
-            ),
-            Positioned.fromRect(
-              rect: rect,
-              child: isSettled
-                  ? clippedBody
-                  : DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.all(Radius.circular(radius)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.34),
-                            blurRadius: 28,
-                            spreadRadius: -4,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: clippedBody,
-                    ),
-            ),
-            // MiniBili / iOS 26 mid-flight interrupt: swipe right from the left
-            // edge WHILE the card is still expanding to immediately catch it
-            // and fly it right back into the Home card slot!
-            if (allowForwardInterrupt || _forwardInterruptActive)
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: _forwardInterruptActive ? screenSize.width : 56.0,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onPanStart: allowForwardInterrupt
-                      ? (details) {
-                          _forwardInterruptActive = true;
-                          _interruptDragStart = details.globalPosition;
-                          startInteractiveDismiss();
-                        }
-                      : null,
-                  onPanUpdate: _forwardInterruptActive
-                      ? (details) {
-                          final delta =
-                              details.globalPosition - _interruptDragStart;
+        return RawGestureDetector(
+          behavior: HitTestBehavior.translucent,
+          gestures: <Type, GestureRecognizerFactory>{
+            _ForwardInterruptGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  _ForwardInterruptGestureRecognizer
+                >(
+                  _ForwardInterruptGestureRecognizer.new,
+                  (_ForwardInterruptGestureRecognizer r) {
+                    r
+                      ..canInterrupt = () {
+                        final ctrl = controller;
+                        return ctrl != null &&
+                            ctrl.status == AnimationStatus.forward &&
+                            ctrl.value > 0.04 &&
+                            !_interactiveDismissing &&
+                            isCurrent;
+                      }
+                      ..onStart = (Offset initialDelta) {
+                        if (startInteractiveDismiss()) {
                           updateInteractiveDismiss(
-                            Offset(math.max(0.0, delta.dx), delta.dy),
+                            Offset(
+                              math.max(0.0, initialDelta.dx),
+                              initialDelta.dy,
+                            ),
                             screenSize,
                           );
+                          return true;
                         }
-                      : null,
-                  onPanEnd: _forwardInterruptActive
-                      ? (details) {
-                          _forwardInterruptActive = false;
-                          final drag = _dragOffset.value;
-                          final vx = details.velocity.pixelsPerSecond.dx;
-                          final shouldPop = drag.dx > 36.0 || vx > 220.0;
-                          endInteractiveDismiss(
-                            shouldDismiss: shouldPop,
-                            totalDrag: drag,
-                          );
-                        }
-                      : null,
-                  onPanCancel: _forwardInterruptActive
-                      ? () {
-                          _forwardInterruptActive = false;
-                          endInteractiveDismiss(
-                            shouldDismiss: false,
-                            totalDrag: _dragOffset.value,
-                          );
-                        }
-                      : null,
+                        return false;
+                      }
+                      ..onUpdate = (Offset totalDelta) {
+                        updateInteractiveDismiss(
+                          Offset(math.max(0.0, totalDelta.dx), totalDelta.dy),
+                          screenSize,
+                        );
+                      }
+                      ..onEnd = (Offset totalDelta, Velocity velocity) {
+                        final vx = velocity.pixelsPerSecond.dx;
+                        final shouldPop = totalDelta.dx > 36.0 || vx > 220.0;
+                        endInteractiveDismiss(
+                          shouldDismiss: shouldPop,
+                          totalDrag: Offset(
+                            math.max(0.0, totalDelta.dx),
+                            totalDelta.dy,
+                          ),
+                        );
+                      }
+                      ..onCancel = () {
+                        endInteractiveDismiss(
+                          shouldDismiss: false,
+                          totalDrag: _dragOffset.value,
+                        );
+                      };
+                  },
+                ),
+          },
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              IgnorePointer(
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: scrimAlpha),
                 ),
               ),
-          ],
+              Positioned.fromRect(
+                rect: rect,
+                child: isSettled
+                    ? clippedBody
+                    : DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.all(
+                            Radius.circular(radius),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.34),
+                              blurRadius: 28,
+                              spreadRadius: -4,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: clippedBody,
+                      ),
+              ),
+            ],
+          ),
         );
       },
       child: scopedChild,
@@ -1429,6 +1474,12 @@ class _LiquidGlassDismissiblePageState
   }
 
   @override
+  void dispose() {
+    _onGestureCancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     _screenSize = MediaQuery.sizeOf(context);
     _statusBarTop = MediaQuery.paddingOf(context).top;
@@ -1623,6 +1674,141 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
     }
     _activePointer = null;
     _acceptedAxis = _DismissAxis.none;
+    _velocityTracker = null;
+  }
+}
+
+/// Deadlock-free route-level gesture recognizer for MiniBili / iOS 26
+/// mid-opening left-edge swipe interruption.
+///
+/// Unlike a conditional-callback `GestureDetector` (whose `onPanEnd` can never
+/// fire if it was `null` at `PointerDown`), this recognizer is mounted once at
+/// the route root and unconditionally tracks `PointerMoveEvent`,
+/// `PointerUpEvent`, `PointerCancelEvent`, `rejectGesture`, and `dispose`,
+/// guaranteeing `endInteractiveDismiss` and `didStopUserGesture` ALWAYS run.
+class _ForwardInterruptGestureRecognizer extends OneSequenceGestureRecognizer {
+  static const double _edgeWidth = 56.0;
+
+  bool Function()? canInterrupt;
+  bool Function(Offset initialDelta)? onStart;
+  void Function(Offset totalDelta)? onUpdate;
+  void Function(Offset totalDelta, Velocity velocity)? onEnd;
+  VoidCallback? onCancel;
+
+  int? _activePointer;
+  Offset _downPos = Offset.zero;
+  Offset _lastDelta = Offset.zero;
+  bool _accepted = false;
+  VelocityTracker? _velocityTracker;
+
+  @override
+  String get debugDescription => 'zoom_forward_interrupt';
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (_activePointer != null) return;
+    if (event.position.dx > _edgeWidth) return;
+    if (!(canInterrupt?.call() ?? false)) return;
+
+    _activePointer = event.pointer;
+    _downPos = event.position;
+    _lastDelta = Offset.zero;
+    _accepted = false;
+    _velocityTracker = VelocityTracker.withKind(event.kind)
+      ..addPosition(event.timeStamp, event.position);
+    startTrackingPointer(event.pointer, event.transform);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event.pointer != _activePointer) return;
+
+    if (event is PointerMoveEvent) {
+      _velocityTracker?.addPosition(event.timeStamp, event.position);
+      final delta = event.position - _downPos;
+      _lastDelta = delta;
+
+      if (_accepted) {
+        onUpdate?.call(delta);
+        return;
+      }
+
+      if (!(canInterrupt?.call() ?? false)) {
+        resolve(GestureDisposition.rejected);
+        _reset();
+        return;
+      }
+
+      final dx = delta.dx;
+      final dy = delta.dy;
+      if (dx > 6.0 && dx.abs() > dy.abs() * 0.80) {
+        final started = onStart?.call(delta) ?? false;
+        if (started) {
+          _accepted = true;
+          resolve(GestureDisposition.accepted);
+        } else {
+          resolve(GestureDisposition.rejected);
+          _reset();
+        }
+        return;
+      }
+
+      if (delta.distance > 18.0) {
+        resolve(GestureDisposition.rejected);
+        _reset();
+      }
+    } else if (event is PointerUpEvent) {
+      if (_accepted) {
+        final vel = _velocityTracker?.getVelocity() ?? Velocity.zero;
+        final delta = _lastDelta;
+        _reset();
+        onEnd?.call(delta, vel);
+      } else {
+        resolve(GestureDisposition.rejected);
+        _reset();
+      }
+    } else if (event is PointerCancelEvent) {
+      final wasAccepted = _accepted;
+      _reset();
+      if (wasAccepted) {
+        onCancel?.call();
+      }
+    }
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    if (pointer == _activePointer) {
+      final wasAccepted = _accepted;
+      _reset();
+      if (wasAccepted) {
+        onCancel?.call();
+      }
+    }
+    super.rejectGesture(pointer);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+
+  @override
+  void dispose() {
+    if (_accepted) {
+      _reset();
+      onCancel?.call();
+    } else {
+      _reset();
+    }
+    super.dispose();
+  }
+
+  void _reset() {
+    if (_activePointer != null) {
+      stopTrackingPointer(_activePointer!);
+    }
+    _activePointer = null;
+    _accepted = false;
+    _lastDelta = Offset.zero;
     _velocityTracker = null;
   }
 }

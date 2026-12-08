@@ -1,7 +1,8 @@
 import 'dart:io' show Platform;
 
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
-import 'package:flutter/foundation.dart' show Factory, ValueListenable, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show Factory, ValueListenable, kIsWeb, listEquals;
 import 'package:flutter/gestures.dart'
     show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
@@ -830,7 +831,7 @@ class _NativeIOSGlassTabStripState extends State<NativeIOSGlassTabStrip> {
       widget.controller.addListener(_onControllerChanged);
     }
     if (_channel != null &&
-        (oldWidget.labels != widget.labels ||
+        (!listEquals(oldWidget.labels, widget.labels) ||
             oldWidget.tintColor != widget.tintColor)) {
       _syncNative(context);
     }

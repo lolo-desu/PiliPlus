@@ -39,12 +39,20 @@ class SimpleScaffold extends StatelessWidget {
       );
     }
 
+    final effectiveBody = glassAppBar != null
+        ? MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: body,
+          )
+        : body;
+
     final scaffoldContent = Material(
       color: backgroundColor ?? Colors.transparent,
       child: ScaffoldLayout(
         fab: fab,
         appBar: glassAppBar,
-        body: body,
+        body: effectiveBody,
       ),
     );
     if (backgroundColor != null) {

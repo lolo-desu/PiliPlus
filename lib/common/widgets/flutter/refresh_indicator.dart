@@ -535,6 +535,18 @@ class RefreshIndicatorState extends State<RefreshIndicator>
               animation: _positionController,
               builder: (context, child) {
                 final progress = clampDouble(_value.value * 2.0, 0.0, 1.0);
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                // Pure-Flutter circular frosted pill (ZERO UiKitView inside
+                // RenderRefreshLayout's pushClipRect/FittedBox — prevents both
+                // iOS 26 Impeller overlay white flashes and narrow center-strip
+                // clip corruption in bottom sheets!).
+                final pillFill = widget.backgroundColor ??
+                    (isDark
+                        ? const Color(0xF02C2C2E)
+                        : const Color(0xF5FFFFFF));
+                final pillBorder = isDark
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : Colors.black.withValues(alpha: 0.08);
                 return FittedBox(
                   fit: BoxFit.contain,
                   child: SizedBox(
@@ -542,11 +554,23 @@ class RefreshIndicatorState extends State<RefreshIndicator>
                     height: kIndicatorSize,
                     child: Padding(
                       padding: const EdgeInsets.all(4),
-                      child: LiquidGlassSurface(
-                        variant: LiquidGlassVariant.prominent,
-                        isCapsule: true,
-                        tintColor: widget.backgroundColor,
-                        showShadow: widget.elevation > 0,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: pillFill,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: pillBorder, width: 0.5),
+                          boxShadow: widget.elevation > 0
+                              ? [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: isDark ? 0.34 : 0.12,
+                                    ),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ]
+                              : null,
+                        ),
                         child: Center(
                           child: showIndeterminateIndicator
                               ? CupertinoActivityIndicator(

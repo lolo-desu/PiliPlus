@@ -9,6 +9,7 @@ import 'package:PiliPlus/common/widgets/dialog/dialog.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/emote_tooltip.dart';
 import 'package:PiliPlus/common/widgets/gesture/tap_gesture_recognizer.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/image_grid/image_grid_view.dart';
 import 'package:PiliPlus/common/widgets/pendant_avatar.dart';
@@ -89,6 +90,24 @@ final _colorsDark = [
   Colors.deepPurple.shade900,
 ];
 
+/// Refined Apple iOS 26 muted semantic thread guide tones (calm, legible
+/// nesting without neon Material accent stripes).
+const _iosThreadColorsLight = [
+  Color(0x52007AFF), // subtle iOS Blue
+  Color(0x4A5856D6), // soft iOS Indigo
+  Color(0x4D34C759), // soft iOS Green
+  Color(0x4DFF9500), // soft iOS Amber
+  Color(0x478E8E93), // soft iOS Gray
+];
+
+const _iosThreadColorsDark = [
+  Color(0x6E0A84FF), // subtle iOS Blue (Dark)
+  Color(0x645E5CE6), // soft iOS Indigo (Dark)
+  Color(0x6630D158), // soft iOS Green (Dark)
+  Color(0x66FF9F0A), // soft iOS Amber (Dark)
+  Color(0x5E8E8E93), // soft iOS Gray (Dark)
+];
+
 Widget _replyItemLayout({
   required BuildContext context,
   required Widget content,
@@ -106,10 +125,18 @@ Widget _replyItemLayout({
   );
 
   if (depth >= 0) {
+    final isIOS = NativeIOSGlass.isIOS;
     child = ReplyThreadedIndentBox(
       depth: depth,
-      colors: colorScheme.isLight ? _colorsLight : _colorsDark,
-      divColor: colorScheme.outline.withValues(alpha: 0.08),
+      iosStyle: isIOS,
+      colors: isIOS
+          ? (colorScheme.isLight ? _iosThreadColorsLight : _iosThreadColorsDark)
+          : (colorScheme.isLight ? _colorsLight : _colorsDark),
+      divColor: isIOS
+          ? (colorScheme.isLight
+                ? Colors.black.withValues(alpha: 0.06)
+                : Colors.white.withValues(alpha: 0.08))
+          : colorScheme.outline.withValues(alpha: 0.08),
       onTapLine: onTapLine,
       // onTapDot: (i) => debugPrint('onTapDot: $i'),
       onScrollLeft: onScrollLeft,

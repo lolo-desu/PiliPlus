@@ -451,14 +451,13 @@ class LiquidGlassIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBlur = NativeIOSGlass.isIOS ? true : enableBlur;
     Widget fallbackButton = LiquidGlassSurface(
       variant: variant,
       isCapsule: true,
       width: size,
       height: size,
       tintColor: tintColor,
-      enableBlur: effectiveBlur,
+      enableBlur: enableBlur,
       backdropKey: backdropKey,
       showShadow: showShadow,
       onTap: onPressed,
@@ -467,7 +466,7 @@ class LiquidGlassIconButton extends StatelessWidget {
     );
 
     Widget button;
-    if (NativeIOSGlass.isIOS && sfSymbol != null) {
+    if (NativeIOSGlass.isIOS && enableBlur && sfSymbol != null) {
       final nativeStyle = switch (variant) {
         LiquidGlassVariant.clear => NativeIOSButtonStyle.clear,
         LiquidGlassVariant.prominent => NativeIOSButtonStyle.prominent,

@@ -101,7 +101,11 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
         widget.borderRadius ??
         (widget.enableDrag ? Style.bottomSheetRadius : BorderRadius.zero);
 
-    Widget content = widget.builder(context);
+    Widget content = MediaQuery.removePadding(
+      context: context,
+      removeTop: true,
+      child: widget.builder(context),
+    );
 
     if (effectiveRadius != BorderRadius.zero) {
       final glass = LiquidGlassTheme.of(context);

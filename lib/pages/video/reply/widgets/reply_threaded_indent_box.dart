@@ -10,6 +10,7 @@ class ReplyThreadedIndentBox extends SingleChildRenderObjectWidget {
     super.key,
     required this.depth,
     required this.colors,
+    this.iosStyle = false,
     this.divColor,
     this.onTapLine,
     this.onTapDot,
@@ -19,6 +20,7 @@ class ReplyThreadedIndentBox extends SingleChildRenderObjectWidget {
 
   final int depth;
   final List<Color> colors;
+  final bool iosStyle;
   final Color? divColor;
   final VoidCallback? onTapLine;
   final ValueChanged<int>? onTapDot;
@@ -29,6 +31,7 @@ class ReplyThreadedIndentBox extends SingleChildRenderObjectWidget {
       RenderReplyThreadedIndentBox(
         indentDepth: depth,
         colors: colors,
+        iosStyle: iosStyle,
         divColor: divColor,
         onTapLine: onTapLine,
         onTapDot: onTapDot,
@@ -43,6 +46,7 @@ class ReplyThreadedIndentBox extends SingleChildRenderObjectWidget {
     renderObject
       ..indentDepth = depth
       ..colors = colors
+      ..iosStyle = iosStyle
       ..divColor = divColor
       ..onTapLine = onTapLine
       ..onTapDot = onTapDot
@@ -53,23 +57,42 @@ class ReplyThreadedIndentBox extends SingleChildRenderObjectWidget {
 class RenderReplyThreadedIndentBox extends RenderBox
     with RenderObjectWithChildMixin<RenderBox> {
   static const double indentStep = 8;
+  static const double _iosBaseInset = 14;
+  static const double _iosIndentStep = 14;
+  static const int _iosMaxVisibleDepth = 6;
   static const double lineW = 3;
+  static const double _iosLineW = 1.75;
+  static const double _iosAncestorLineW = 1.25;
   static const double dotRadius = 3;
   static const double halfLinePadV = 8;
+  static const double _iosLinePadV = 10;
   static const double hitRadius = 5;
   static const double dragMaxOffset = 60;
 
   static const double _halfLineW = lineW / 2;
   static double indentWidthOf(int depth) => (depth + 1) * indentStep;
 
+  double _iosIndentWidthOf(int depth) =>
+      _iosBaseInset + math.min(depth, _iosMaxVisibleDepth) * _iosIndentStep;
+
   RenderReplyThreadedIndentBox({
     required this._indentDepth,
     required this._colors,
+    bool iosStyle = false,
     required this._divColor,
     this.onTapLine,
     this.onTapDot,
     this._onScrollLeft,
-  }) : assert(hitRadius < indentStep);
+  }) : _iosStyle = iosStyle, // ignore: prefer_initializing_formals
+       assert(hitRadius < indentStep);
+
+  bool _iosStyle;
+  set iosStyle(bool value) {
+    if (_iosStyle != value) {
+      _iosStyle = value;
+      markNeedsLayout();
+    }
+  }
 
   /// 避免与 [RenderObject.depth] 重名
   int _indentDepth;
@@ -116,7 +139,8 @@ class RenderReplyThreadedIndentBox extends RenderBox
 
   double _dragDelta = 0;
 
-  double get _indentWidth => indentWidthOf(_indentDepth);
+  double get _indentWidth =>
+      _iosStyle ? _iosIndentWidthOf(_indentDepth) : indentWidthOf(_indentDepth);
 
   @override
   double computeMinIntrinsicWidth(double height) {
@@ -180,18 +204,21 @@ class RenderReplyThreadedIndentBox extends RenderBox
 
       final baseIndentX = offset.dx + _indentWidth;
       final dragIndentX = baseIndentX + _dragDelta;
-      final lineX = dragIndentX - _halfLineW;
+      final effectiveLineW = _iosStyle ? _iosLineW : lineW;
+      final effectiveHalfLineW = effectiveLineW / 2;
+      final lineX = dragIndentX - effectiveHalfLineW;
       final offsetY = offset.dy;
 
       // 2. 顶部分割线
       if (_divColor case final div?) {
-        final dy = offsetY + 0.75;
+        final divStroke = _iosStyle ? 0.5 : 1.5;
+        final dy = offsetY + divStroke / 2;
         canvas.drawLine(
-          Offset(baseIndentX - _halfLineW, dy),
-          Offset(offset.dx + size.width, dy),
+          Offset(baseIndentX - effectiveHalfLineW, dy),
+          Offset(offset.dx + size.width - (_iosStyle ? 14.0 : 0.0), dy),
           paint
             ..color = div
-            ..strokeWidth = 1.5,
+            ..strokeWidth = divStroke,
         );
       }
 
@@ -199,7 +226,39 @@ class RenderReplyThreadedIndentBox extends RenderBox
         canvas.clipRect(offset & size);
       }
 
-      if (lineX >= -_halfLineW) {
+      if (_iosStyle) {
+        // Apple iOS 26 threaded reply rails: slim subtle ancestor guide lines +
+        // softly tinted rounded vertical rail for the active depth.
+        const padV = _iosLinePadV;
+        final visibleDepth = math.min(_indentDepth, _iosMaxVisibleDepth);
+        paint.strokeCap = StrokeCap.round;
+
+        // Subtle vertical ancestor guide rails (depth 0 .. visibleDepth - 1)
+        for (int k = 0; k < visibleDepth; k++) {
+          final ax = offset.dx + _iosIndentWidthOf(k) + _dragDelta - _iosLineW / 2;
+          if (ax < offset.dx) continue;
+          canvas.drawLine(
+            Offset(ax, offsetY + 4),
+            Offset(ax, offsetY + size.height - 4),
+            paint
+              ..color = (_divColor ?? Colors.grey.withValues(alpha: 0.16))
+                  .withValues(alpha: 0.85)
+              ..strokeWidth = _iosAncestorLineW,
+          );
+        }
+
+        // Active reply's softly tinted iOS thread rail
+        if (lineX >= -effectiveHalfLineW) {
+          canvas.drawLine(
+            Offset(lineX, offsetY + padV),
+            Offset(lineX, offsetY + size.height - padV),
+            paint
+              ..color = _colors.elementAtLoop(_indentDepth)
+              ..strokeWidth = _iosLineW,
+          );
+        }
+        paint.strokeCap = StrokeCap.butt;
+      } else if (lineX >= -_halfLineW) {
         // 3. 祖先淡点
         if (_indentDepth > 3) {
           paint.strokeWidth = 0;

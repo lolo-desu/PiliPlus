@@ -33,6 +33,7 @@ class _LiquidGlassLoadingPill extends StatelessWidget {
     final colorScheme = ColorScheme.of(context);
     return LiquidGlassPill(
       variant: LiquidGlassVariant.regular,
+      enableBlur: false,
       padding: const EdgeInsets.all(14),
       showShadow: true,
       child: CupertinoActivityIndicator(

@@ -121,6 +121,7 @@ abstract final class ThemeUtils {
           return LiquidGlassSurface(
             variant: LiquidGlassVariant.regular,
             isCapsule: true,
+            enableBlur: false,
             width: 36,
             height: 36,
             showShadow: false,
