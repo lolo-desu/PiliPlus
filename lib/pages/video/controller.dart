@@ -742,17 +742,59 @@ class VideoDetailController extends GetxController
     playerInit();
   }
 
+  final Completer<void> _zoomTransitionGate = Completer<void>();
+  bool _zoomTransitionBound = false;
+
+  /// Binds this controller's heavy native player/comment startup to the
+  /// enclosing [LiquidGlassZoomPageRoute] settlement future (with a 480ms
+  /// safety ceiling) so `mpv` / Metal allocation never stalls the 120Hz zoom
+  /// flight while network URL/intro fetches still start at t = 0ms.
+  void bindZoomTransition(Future<void> settledFuture) {
+    if (_zoomTransitionBound) return;
+    _zoomTransitionBound = true;
+    settledFuture
+        .timeout(const Duration(milliseconds: 480), onTimeout: () {})
+        .whenComplete(markZoomTransitionSettled);
+  }
+
+  void markZoomTransitionSettled() {
+    _zoomTransitionBound = true;
+    if (!_zoomTransitionGate.isCompleted) {
+      _zoomTransitionGate.complete();
+    }
+  }
+
+  Future<void> waitForZoomTransition() {
+    if (_zoomTransitionGate.isCompleted) return Future<void>.value();
+    if (!_zoomTransitionBound) {
+      // If called before didChangeDependencies binds a zoom route, release
+      // promptly after one microtask / short ceiling so non-zoom routes never
+      // stall.
+      Future<void>.delayed(
+        const Duration(milliseconds: 480),
+        markZoomTransitionSettled,
+      );
+    }
+    return _zoomTransitionGate.future;
+  }
+
   Future<void>? initPlayerIfNeeded(bool autoFullScreenFlag) {
     if (_autoPlay.value ||
         (plPlayerController.preInitPlayer && !plPlayerController.processing) &&
             (isFileSource
                 ? true
                 : videoPlayerKey.currentState?.mounted == true)) {
-      return playerInit(
+      return _deferredPlayerInit(
         autoFullScreenFlag: autoFullScreenFlag && _autoPlay.value,
       );
     }
     return null;
+  }
+
+  Future<void> _deferredPlayerInit({required bool autoFullScreenFlag}) async {
+    await waitForZoomTransition();
+    if (isClosed) return;
+    return playerInit(autoFullScreenFlag: autoFullScreenFlag);
   }
 
   Future<void> playerInit({
@@ -1292,6 +1334,7 @@ class VideoDetailController extends GetxController
 
   @override
   void onClose() {
+    markZoomTransitionSettled();
     cid.close();
     if (isFileSource) {
       cacheLocalProgress();

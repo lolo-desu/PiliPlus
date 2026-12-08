@@ -43,29 +43,20 @@ class VideoCardH extends StatelessWidget {
     final theme = Theme.of(context);
     final Object cardKey = Object.hash(
       'video_card_h',
-      videoItem.bvid ?? videoItem.aid ?? videoItem,
+      identityHashCode(videoItem),
     );
-    return ValueListenableBuilder<Object?>(
-      valueListenable: LiquidGlassZoomOrigin.activeHiddenCardKey,
-      builder: (context, hiddenKey, child) {
-        final hidden = hiddenKey != null && hiddenKey == cardKey;
-        return Visibility(
-          visible: !hidden,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: child!,
-        );
-      },
-      child: Stack(
-        clipBehavior: .none,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: Style.safeSpace,
-              vertical: 3.5,
-            ),
-            child: Builder(
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Style.safeSpace,
+        vertical: 3.5,
+      ),
+      child: ZoomTransitionSource(
+        tag: cardKey,
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        child: Stack(
+          clipBehavior: .none,
+          children: [
+            Builder(
               builder: (innerCardCtx) => LiquidGlassCard(
                     translucent: true,
                     borderRadius: const .all(.circular(14)),
@@ -190,10 +181,9 @@ class VideoCardH extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
             Positioned(
-              bottom: 4,
-              right: Style.safeSpace + 2,
+              bottom: 0.5,
+              right: 2,
               width: 29,
               height: 29,
               child: VideoPopupMenu(
@@ -204,7 +194,8 @@ class VideoCardH extends StatelessWidget {
             ),
           ],
         ),
-      );
+      ),
+    );
   }
 
   Widget content(ThemeData theme) {

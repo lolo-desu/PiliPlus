@@ -252,10 +252,12 @@ void main() {
         expect(initCount, equals(1));
         expect(disposeCount, equals(0));
 
-        // Full left-edge 2D drag past threshold seamlessly pops back to home
+        // Full left-edge 2D drag past iOS 26 threshold seamlessly pops back to home
         final dismissGesture = await tester.startGesture(const Offset(10, 300));
-        await dismissGesture.moveBy(const Offset(140, 30));
-        await tester.pump();
+        await dismissGesture.moveBy(const Offset(24, 4));
+        await tester.pump(const Duration(milliseconds: 16));
+        await dismissGesture.moveBy(const Offset(420, 30));
+        await tester.pump(const Duration(milliseconds: 16));
         await dismissGesture.up();
         await tester.pumpAndSettle();
 
@@ -314,7 +316,7 @@ void main() {
         final interrupt = await tester.startGesture(const Offset(12, 300));
         await interrupt.moveBy(const Offset(24, 4));
         await tester.pump(const Duration(milliseconds: 16));
-        await interrupt.moveBy(const Offset(90, 12));
+        await interrupt.moveBy(const Offset(420, 12));
         await tester.pump(const Duration(milliseconds: 16));
         await interrupt.up();
         await tester.pumpAndSettle();

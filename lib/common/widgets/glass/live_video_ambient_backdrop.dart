@@ -136,14 +136,9 @@ class _LiveVideoAmbientBackdropState extends State<LiveVideoAmbientBackdrop> {
     final baseColor = widget.isDark
         ? const Color(0xFF0A0A0C)
         : const Color(0xFFF2F2F7);
-
-    // Skip expensive full-width GPU Gaussian ImageFiltered pass while the
-    // card-to-page zoom spring is scaling every frame (avoids 120Hz Impeller
-    // blur target reallocation jank). Seamless live reflection mounts the
-    // instant the spring settles!
-    if (LiquidGlassRouteTransitionScope.isTransitioningOf(context)) {
-      return ColoredBox(color: baseColor);
-    }
+    final isTransitioning = LiquidGlassRouteTransitionScope.isTransitioningOf(
+      context,
+    );
 
     final vc = _boundVideoController;
     final coverProvider = _coverProvider();
@@ -184,19 +179,24 @@ class _LiveVideoAmbientBackdropState extends State<LiveVideoAmbientBackdrop> {
           );
         }
 
+        // Always render the static mirrored cover glow from Frame 0 inside a
+        // RepaintBoundary (baked once into swift_transitions' flight snapshot
+        // so there is ZERO per-frame blur cost AND ZERO sudden top pop!).
         final Widget? coverReflection = coverProvider == null
             ? null
-            : buildMirroredBlurred(
-                Image(
-                  image: coverProvider,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => ColoredBox(color: baseColor),
+            : RepaintBoundary(
+                child: buildMirroredBlurred(
+                  Image(
+                    image: coverProvider,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => ColoredBox(color: baseColor),
+                  ),
                 ),
               );
 
         Widget? liveReflection;
-        if (vc != null) {
+        if (vc != null && !isTransitioning) {
           liveReflection = ListenableBuilder(
             listenable: Listenable.merge([vc.id, vc.rect]),
             builder: (context, _) {
@@ -219,18 +219,25 @@ class _LiveVideoAmbientBackdropState extends State<LiveVideoAmbientBackdrop> {
                 _loggedLiveUpdate = true;
                 debugPrint('SIM_DEMO_EVENT:LIVE_AMBIENT_UPDATED');
               }
-              return buildMirroredBlurred(
-                ColorFiltered(
-                  colorFilter: _kForceOpaqueAlpha,
-                  child: FittedBox(
-                    fit: BoxFit.cover,
-                    clipBehavior: Clip.hardEdge,
-                    child: SizedBox(
-                      width: rect.width,
-                      height: rect.height,
-                      child: Texture(
-                        textureId: id,
-                        filterQuality: FilterQuality.low,
+              return TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.0, end: 1.0),
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOut,
+                builder: (context, opacity, child) =>
+                    Opacity(opacity: opacity, child: child),
+                child: buildMirroredBlurred(
+                  ColorFiltered(
+                    colorFilter: _kForceOpaqueAlpha,
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox(
+                        width: rect.width,
+                        height: rect.height,
+                        child: Texture(
+                          textureId: id,
+                          filterQuality: FilterQuality.low,
+                        ),
                       ),
                     ),
                   ),
@@ -428,12 +435,9 @@ class _LiveVideoAmbientSpillState extends State<LiveVideoAmbientSpill> {
       return const SizedBox.shrink();
     }
 
-    // Skip expensive full-width sigma=34 GPU Gaussian blur while the route is
-    // zooming/scaling (eliminates per-frame Impeller render-target churn).
-    if (LiquidGlassRouteTransitionScope.isTransitioningOf(context)) {
-      return ColoredBox(color: widget.surfaceColor);
-    }
-
+    final isTransitioning = LiquidGlassRouteTransitionScope.isTransitioningOf(
+      context,
+    );
     final vc = _boundVideoController;
     final coverProvider = _coverProvider();
 
@@ -474,20 +478,24 @@ class _LiveVideoAmbientSpillState extends State<LiveVideoAmbientSpill> {
             );
           }
 
+          // Render static cover ambient spill on Frame 0 so swift_transitions'
+          // flight snapshot captures it once with ZERO bottom pop on settle.
           final Widget? coverGlow = coverProvider == null
               ? null
-              : buildDownwardGlow(
-                  Image(
-                    image: coverProvider,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, _, _) =>
-                        ColoredBox(color: widget.surfaceColor),
+              : RepaintBoundary(
+                  child: buildDownwardGlow(
+                    Image(
+                      image: coverProvider,
+                      fit: BoxFit.cover,
+                      gaplessPlayback: true,
+                      errorBuilder: (_, _, _) =>
+                          ColoredBox(color: widget.surfaceColor),
+                    ),
                   ),
                 );
 
           Widget? liveGlow;
-          if (vc != null) {
+          if (vc != null && !isTransitioning) {
             liveGlow = ListenableBuilder(
               listenable: Listenable.merge([vc.id, vc.rect]),
               builder: (context, _) {
@@ -505,18 +513,25 @@ class _LiveVideoAmbientSpillState extends State<LiveVideoAmbientSpill> {
                 if (!ready) {
                   return const SizedBox.shrink();
                 }
-                return buildDownwardGlow(
-                  ColorFiltered(
-                    colorFilter: _kForceOpaqueAlpha,
-                    child: FittedBox(
-                      fit: BoxFit.cover,
-                      clipBehavior: Clip.hardEdge,
-                      child: SizedBox(
-                        width: rect.width,
-                        height: rect.height,
-                        child: Texture(
-                          textureId: id,
-                          filterQuality: FilterQuality.low,
+                return TweenAnimationBuilder<double>(
+                  tween: Tween<double>(begin: 0.0, end: 1.0),
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOut,
+                  builder: (context, opacity, child) =>
+                      Opacity(opacity: opacity, child: child),
+                  child: buildDownwardGlow(
+                    ColorFiltered(
+                      colorFilter: _kForceOpaqueAlpha,
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        clipBehavior: Clip.hardEdge,
+                        child: SizedBox(
+                          width: rect.width,
+                          height: rect.height,
+                          child: Texture(
+                            textureId: id,
+                            filterQuality: FilterQuality.low,
+                          ),
                         ),
                       ),
                     ),

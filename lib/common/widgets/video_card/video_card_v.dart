@@ -91,19 +91,13 @@ class VideoCardV extends StatelessWidget {
       cover: videoItem.cover,
       bvid: videoItem.bvid,
     );
-    final Object cardKey = videoItem.bvid ?? videoItem.aid ?? videoItem;
-    return ValueListenableBuilder<Object?>(
-      valueListenable: LiquidGlassZoomOrigin.activeHiddenCardKey,
-      builder: (context, hiddenKey, child) {
-        final hidden = hiddenKey != null && hiddenKey == cardKey;
-        return Visibility(
-          visible: !hidden,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: child!,
-        );
-      },
+    final Object cardKey = Object.hash(
+      'video_card_v',
+      identityHashCode(videoItem),
+    );
+    return ZoomTransitionSource(
+      tag: cardKey,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
       child: Stack(
         clipBehavior: Clip.none,
         children: [

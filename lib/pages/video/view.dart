@@ -164,8 +164,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         VideoReplyController(heroTag: heroTag),
         tag: heroTag,
       );
-      // Prefetch comments at t = 0ms in parallel with the opening zoom animation
-      _videoReplyController.queryData();
+      // Defer off-screen Tab 1 gRPC comment fetch/decode until the 120Hz zoom
+      // flight settles (~330ms) so protobuf parsing never drops opening frames.
+      videoDetailController.waitForZoomTransition().then((_) {
+        if (mounted) {
+          _videoReplyController.queryData();
+        }
+      });
     }
 
     videoSourceInit();
@@ -459,9 +464,20 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
   }
 
+  bool _didBindZoomGate = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_didBindZoomGate) {
+      _didBindZoomGate = true;
+      final route = ModalRoute.of(context);
+      if (route is LiquidGlassZoomPageRoute && route.isTransitioning.value) {
+        videoDetailController.bindZoomTransition(route.whenSettled);
+      } else {
+        videoDetailController.markZoomTransitionSettled();
+      }
+    }
     if (videoDetailController.removeSafeArea) {
       padding = .zero;
     } else {
@@ -2012,10 +2028,44 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             builder: (context, rect, child) {
               final hasFrame =
                   rect != null && rect.width > 1.0 && rect.height > 1.0;
-              if (hasFrame) return const SizedBox.shrink();
-              return child!;
+              return Positioned.fill(
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: hasFrame ? 0.0 : 1.0,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOut,
+                    child: child,
+                  ),
+                ),
+              );
             },
-            child: buildCover(),
+            child: cover.isNotEmpty
+                ? NetworkImgLayer(
+                    src: cover,
+                    width: width,
+                    height: height,
+                    borderRadius: BorderRadius.zero,
+                    fadeInDuration: Duration.zero,
+                    fadeOutDuration: Duration.zero,
+                    getPlaceHolder: cachedProvider != null
+                        ? () => Image(
+                            image: cachedProvider,
+                            width: width,
+                            height: height,
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                          )
+                        : () => Center(child: Image.asset(Assets.loading)),
+                  )
+                : cachedProvider != null
+                ? Image(
+                    image: cachedProvider,
+                    width: width,
+                    height: height,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                  )
+                : const SizedBox.shrink(),
           );
         }),
         manualPlayerWidget(height),
