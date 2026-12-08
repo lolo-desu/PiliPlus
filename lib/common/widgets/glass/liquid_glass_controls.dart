@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter, TileMode, lerpDouble;
+import 'dart:ui' show lerpDouble;
 
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
@@ -678,15 +678,18 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   Rect? _liveOriginRect;
   final ValueNotifier<Offset> _dragOffset = ValueNotifier<Offset>(Offset.zero);
   final ValueNotifier<bool> _isTransitioning = ValueNotifier<bool>(true);
-  late final ValueNotifier<bool> _heavyChildMounted = ValueNotifier<bool>(
-    _originData?.coverImageProvider == null,
-  );
 
   LiquidGlassZoomOriginData? get zoomOrigin => _originData;
 
   bool _interactiveDismissing = false;
   Offset _releaseOffset = Offset.zero;
   double _releaseProgress = 1.0;
+  Rect? _lastVisualRect;
+  double _lastVisualRadius = 0.0;
+  Rect? _interruptBaseRect;
+  double? _interruptBaseRadius;
+  Offset _interruptDragStart = Offset.zero;
+  bool _forwardInterruptActive = false;
 
   @override
   bool get opaque => false;
@@ -742,12 +745,6 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     if (_isTransitioning.value != transitioning) {
       _isTransitioning.value = transitioning;
     }
-    if (!_heavyChildMounted.value && val >= 0.02) {
-      // Mount VideoDetailPageV right after Frame 0 paints (t ~ 16ms) so all
-      // Bilibili HTTP requests (video URL, intro, related, comments) and
-      // player setup run IN PARALLEL with the 500ms opening zoom animation!
-      _heavyChildMounted.value = true;
-    }
     final key = _originData?.cardKey;
     if (key != null && controller?.status != AnimationStatus.dismissed) {
       if (LiquidGlassZoomOrigin.activeHiddenCardKey.value != key) {
@@ -757,9 +754,6 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   }
 
   void _syncStatusState(AnimationStatus status) {
-    if (status == AnimationStatus.completed && !_heavyChildMounted.value) {
-      _heavyChildMounted.value = true;
-    }
     _syncTransitionState();
     final key = _originData?.cardKey;
     if (status == AnimationStatus.dismissed &&
@@ -804,23 +798,25 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     }
     _dragOffset.dispose();
     _isTransitioning.dispose();
-    _heavyChildMounted.dispose();
     super.dispose();
   }
 
   /// Begins interactive 2D zoom-dismiss, taking direct control of this route's
-  /// transition [AnimationController].
+  /// transition [AnimationController] — even mid-flight while opening!
   bool startInteractiveDismiss() {
     final nav = navigator;
     final ctrl = controller;
     if (nav == null || ctrl == null || !isCurrent) {
       return false;
     }
+    final wasForward = ctrl.status == AnimationStatus.forward && ctrl.value < 0.98;
     if (ctrl.isAnimating) {
       ctrl.stop();
     }
     _refreshLiveOriginRect();
     _interactiveDismissing = true;
+    _interruptBaseRect = wasForward ? _lastVisualRect : null;
+    _interruptBaseRadius = wasForward ? _lastVisualRadius : null;
     _releaseProgress = ctrl.value.clamp(0.1, 1.0);
     _releaseOffset = _dragOffset.value;
     if (!_isTransitioning.value) {
@@ -839,7 +835,8 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     final dist = totalDrag.distance;
     final norm = (dist / (screenSize.shortestSide * 0.78)).clamp(0.0, 1.0);
     // Shrink route progress responsively down to 0.34 while finger holds it
-    ctrl.value = (1.0 - norm * 0.66).clamp(0.34, 1.0);
+    final baseVal = _interruptBaseRect != null ? _releaseProgress : 1.0;
+    ctrl.value = (baseVal - norm * 0.66).clamp(0.28, 1.0);
     // Centered Apple/MiniBili 2D finger tracking (keeps rounded sheet nicely
     // framed inside the viewport instead of pushing off the right edge)
     _dragOffset.value = Offset(
@@ -865,12 +862,17 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     _interactiveDismissing = false;
 
     if (shouldDismiss) {
+      // Lock the exact current visual rect as reverse-pop start rect!
+      _interruptBaseRect = _lastVisualRect;
+      _interruptBaseRadius = _lastVisualRadius;
       NativeIOSGlass.hapticImpact('light');
       nav.pop();
       if (nav.userGestureInProgress) {
         nav.didStopUserGesture();
       }
     } else {
+      _interruptBaseRect = null;
+      _interruptBaseRadius = null;
       final startOff = _dragOffset.value;
       final startVal = ctrl.value;
       void syncBack() {
@@ -907,19 +909,11 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final origin = _originData;
-    if (origin?.coverImageProvider == null) {
-      return super.buildPage(context, animation, secondaryAnimation);
-    }
-    return ValueListenableBuilder<bool>(
-      valueListenable: _heavyChildMounted,
-      builder: (context, mountedHeavy, _) {
-        if (mountedHeavy) {
-          return super.buildPage(context, animation, secondaryAnimation);
-        }
-        return _VideoPageMorphSkeleton(origin: origin!);
-      },
-    );
+    // Mount VideoDetailPageV directly on Frame 0 so video URL, intro, related
+    // list, and comments all start loading AT t = 0ms in parallel with the
+    // 500ms opening zoom animation! _FrameCappedSimulation guarantees Frame 0
+    // always starts cleanly at 0.0 and never skips frames.
+    return super.buildPage(context, animation, secondaryAnimation);
   }
 
   @override
@@ -963,17 +957,43 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
 
         if (_interactiveDismissing) {
           // 1) Interactive 2D drag — crisp rounded playing sheet following finger
-          final shrink = (1.0 - raw).clamp(0.0, 1.0);
-          final dragScale = (1.0 - shrink * 0.44).clamp(0.62, 1.0);
-          rect = Rect.fromCenter(
-            center: screenRect.center + _dragOffset.value,
-            width: screenSize.width * dragScale,
-            height: screenSize.height * dragScale,
-          );
-          radius = (shrink * 84.0).clamp(0.0, 42.0);
-          scrimAlpha = 0.48 * raw;
-          yShiftFactor = 0.0;
-          cardOverlayOpacity = 0.0;
+          //    (seamlessly handles both normal drag & mid-opening interruption!)
+          if (_interruptBaseRect != null) {
+            final base = _interruptBaseRect!;
+            final dragDist = _dragOffset.value.distance;
+            final extraShrink = (dragDist / (screenSize.shortestSide * 1.4))
+                .clamp(0.0, 0.22);
+            final w = (base.width * (1.0 - extraShrink)).clamp(
+              origin.width,
+              screenSize.width,
+            );
+            final h = (base.height * (1.0 - extraShrink)).clamp(
+              origin.height,
+              screenSize.height,
+            );
+            rect = Rect.fromCenter(
+              center: base.center + _dragOffset.value,
+              width: w,
+              height: h,
+            );
+            radius = ((_interruptBaseRadius ?? 20.0) + extraShrink * 60.0)
+                .clamp(cardRadius, 42.0);
+            scrimAlpha = 0.48 * raw;
+            yShiftFactor = 0.0;
+            cardOverlayOpacity = 0.0;
+          } else {
+            final shrink = (1.0 - raw).clamp(0.0, 1.0);
+            final dragScale = (1.0 - shrink * 0.44).clamp(0.62, 1.0);
+            rect = Rect.fromCenter(
+              center: screenRect.center + _dragOffset.value,
+              width: screenSize.width * dragScale,
+              height: screenSize.height * dragScale,
+            );
+            radius = (shrink * 84.0).clamp(0.0, 42.0);
+            scrimAlpha = 0.48 * raw;
+            yShiftFactor = 0.0;
+            cardOverlayOpacity = 0.0;
+          }
         } else if (animation.status == AnimationStatus.reverse) {
           // 2) Reverse pop — continuously flies from finger-release frame right
           //    back into the EMPTY source card slot, morphing from detail page
@@ -982,14 +1002,21 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           final u = (raw / denom).clamp(0.0, 1.0);
           final t = 1.0 - _kIOSZoomCloseCurve.transform(1.0 - u);
 
-          final startShrink = (1.0 - _releaseProgress).clamp(0.0, 1.0);
-          final startScale = (1.0 - startShrink * 0.44).clamp(0.62, 1.0);
-          final startRect = Rect.fromCenter(
-            center: screenRect.center + _releaseOffset,
-            width: screenSize.width * startScale,
-            height: screenSize.height * startScale,
-          );
-          final startRadius = (startShrink * 84.0).clamp(0.0, 42.0);
+          final Rect startRect;
+          final double startRadius;
+          if (_interruptBaseRect != null) {
+            startRect = _interruptBaseRect!;
+            startRadius = _interruptBaseRadius ?? cardRadius;
+          } else {
+            final startShrink = (1.0 - _releaseProgress).clamp(0.0, 1.0);
+            final startScale = (1.0 - startShrink * 0.44).clamp(0.62, 1.0);
+            startRect = Rect.fromCenter(
+              center: screenRect.center + _releaseOffset,
+              width: screenSize.width * startScale,
+              height: screenSize.height * startScale,
+            );
+            startRadius = (startShrink * 84.0).clamp(0.0, 42.0);
+          }
 
           rect = Rect.lerp(origin, startRect, t)!;
           radius = lerpDouble(cardRadius, startRadius, t)!;
@@ -1000,6 +1027,8 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
               : 0.0;
         } else if (raw >= 0.999) {
           // 3) Settled at full screen — zero clip, zero transform, native glass live
+          _interruptBaseRect = null;
+          _interruptBaseRadius = null;
           rect = screenRect;
           radius = 0.0;
           scrimAlpha = 0.48;
@@ -1007,16 +1036,19 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           cardOverlayOpacity = 0.0;
         } else {
           // 4) Forward open — exact VideoCard lifts out of its empty slot and
-          //    morphs continuously into the full-screen VideoDetailPage!
+          //    morphs continuously into the live-loading VideoDetailPage!
           final t = _kIOSZoomOpenCurve.transform(raw);
           rect = Rect.lerp(origin, screenRect, t)!;
           radius = lerpDouble(cardRadius, 0.0, t)!;
           scrimAlpha = 0.48 * t;
           yShiftFactor = 1.0 - t;
           cardOverlayOpacity = hasCardShell
-              ? (1.0 - (t / 0.46)).clamp(0.0, 1.0)
+              ? (1.0 - (t / 0.42)).clamp(0.0, 1.0)
               : 0.0;
         }
+
+        _lastVisualRect = rect;
+        _lastVisualRadius = radius;
 
         final isSettled =
             !_interactiveDismissing &&
@@ -1066,6 +1098,11 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           ),
         );
 
+        final bool allowForwardInterrupt =
+            animation.status == AnimationStatus.forward &&
+            raw > 0.05 &&
+            !_interactiveDismissing;
+
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -1093,6 +1130,57 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
                       child: clippedBody,
                     ),
             ),
+            // MiniBili / iOS 26 mid-flight interrupt: swipe right from the left
+            // edge WHILE the card is still expanding to immediately catch it
+            // and fly it right back into the Home card slot!
+            if (allowForwardInterrupt || _forwardInterruptActive)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: _forwardInterruptActive ? screenSize.width : 56.0,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onPanStart: allowForwardInterrupt
+                      ? (details) {
+                          _forwardInterruptActive = true;
+                          _interruptDragStart = details.globalPosition;
+                          startInteractiveDismiss();
+                        }
+                      : null,
+                  onPanUpdate: _forwardInterruptActive
+                      ? (details) {
+                          final delta =
+                              details.globalPosition - _interruptDragStart;
+                          updateInteractiveDismiss(
+                            Offset(math.max(0.0, delta.dx), delta.dy),
+                            screenSize,
+                          );
+                        }
+                      : null,
+                  onPanEnd: _forwardInterruptActive
+                      ? (details) {
+                          _forwardInterruptActive = false;
+                          final drag = _dragOffset.value;
+                          final vx = details.velocity.pixelsPerSecond.dx;
+                          final shouldPop = drag.dx > 36.0 || vx > 220.0;
+                          endInteractiveDismiss(
+                            shouldDismiss: shouldPop,
+                            totalDrag: drag,
+                          );
+                        }
+                      : null,
+                  onPanCancel: _forwardInterruptActive
+                      ? () {
+                          _forwardInterruptActive = false;
+                          endInteractiveDismiss(
+                            shouldDismiss: false,
+                            totalDrag: _dragOffset.value,
+                          );
+                        }
+                      : null,
+                ),
+              ),
           ],
         );
       },
@@ -1195,250 +1283,24 @@ class _CardMorphShell extends StatelessWidget {
   }
 }
 
-/// Ultra-lightweight (< 0.5ms) geometry-matched detail shell rendered ONLY
-/// during the 560ms opening zoom flight so heavy `VideoDetailPageV`/`libmpv`
-/// init never blocks frame 0 of the card-to-page morph. Matches the exact
-/// button-free mirrored-reflection status bar + 16:9 cover + `详情 | 评论` bar.
-class _VideoPageMorphSkeleton extends StatelessWidget {
-  const _VideoPageMorphSkeleton({required this.origin});
-
-  final LiquidGlassZoomOriginData origin;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final padding = MediaQuery.paddingOf(context);
-    final size = MediaQuery.sizeOf(context);
-    final topBarH = padding.top;
-    final videoH = size.width * 9.0 / 16.0;
-    final surface = isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
-    final iconColor = isDark ? Colors.white : const Color(0xFF1C1C1E);
-    final trackColor = isDark
-        ? Colors.white.withValues(alpha: 0.11)
-        : Colors.black.withValues(alpha: 0.06);
-    final pillColor = isDark
-        ? Colors.white.withValues(alpha: 0.24)
-        : Colors.white.withValues(alpha: 0.92);
-
-    return ColoredBox(
-      color: surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Top ambient status bar (pure vertically mirrored blurred cover,
-          // matching LiveVideoAmbientBackdrop with ZERO buttons!)
-          if (topBarH > 0)
-            SizedBox(
-              height: topBarH,
-              child: ClipRect(
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(
-                    sigmaX: 20,
-                    sigmaY: 20,
-                    tileMode: TileMode.mirror,
-                  ),
-                  child: OverflowBox(
-                    alignment: Alignment.bottomCenter,
-                    minWidth: size.width,
-                    maxWidth: size.width,
-                    minHeight: videoH,
-                    maxHeight: videoH,
-                    child: Transform.flip(
-                      flipY: true,
-                      child: Image(
-                        image: origin.coverImageProvider!,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          // 16:9 RAM-cached cover matching exact VideoDetailPageV player rect
-          SizedBox(
-            width: size.width,
-            height: videoH,
-            child: Image(
-              image: origin.coverImageProvider!,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-            ),
-          ),
-          // Segmented control ('详情' | '评论') matching exact VideoDetailPageV height 48
-          SizedBox(
-            height: 48,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: trackColor,
-                  borderRadius: BorderRadius.circular(17),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(2.5),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: pillColor,
-                            borderRadius: BorderRadius.circular(14.5),
-                          ),
-                          child: Center(
-                            child: Text(
-                              '详情',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: iconColor,
-                                decoration: TextDecoration.none,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: Text(
-                            '评论',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w500,
-                              color: iconColor.withValues(alpha: 0.72),
-                              decoration: TextDecoration.none,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          // Video title + subtle loading skeleton matching VideoDetailPageV so
-          // mounting the real page has zero visual jump or empty black void
-          if (origin.title?.isNotEmpty == true)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-              child: Text(
-                origin.title!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  height: 1.35,
-                  color: iconColor,
-                  decoration: TextDecoration.none,
-                ),
-              ),
-            ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: trackColor,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        width: 110,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: trackColor,
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                      ),
-                      const Spacer(),
-                      Container(
-                        width: 64,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: trackColor,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  for (int i = 0; i < 2; i++) ...[
-                    Row(
-                      children: [
-                        Container(
-                          width: 124,
-                          height: 76,
-                          decoration: BoxDecoration(
-                            color: trackColor,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: trackColor,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                width: 130,
-                                height: 12,
-                                decoration: BoxDecoration(
-                                  color: trackColor,
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Interactive App Store / MiniBili 4-way free-2D zoom-dismiss container using
-/// a custom arena-winning [OneSequenceGestureRecognizer] so zero pixels of
-/// finger drag are ever discarded and edge/body/pull-down dismisses feel
-/// effortless over inner `PLVideoPlayer`, `TabBarView`, and `NestedScrollView`:
-/// - Left edge (`48pt`, full height below status bar) swipe right -> 2D dismiss
-/// - Right edge (`48pt`, full height below status bar) swipe left -> 2D dismiss
-/// - Tab 0 body (`canSwipeRightFromBody`) swipe right -> 2D dismiss
-/// - Top ambient bar / center video player / scrolled-to-top body pull down -> 2D dismiss
+/// a custom arena-winning [OneSequenceGestureRecognizer]:
+/// - Left edge (`44pt`) swipe right -> 2D dismiss
+/// - Right edge (`44pt`) swipe left -> 2D dismiss
+/// - Tab 0 (`详情`/简介) body swipe right -> 2D dismiss
+/// - Status bar, `详情 | 评论` toggle bar, or scrolled-to-top Tab 0 (`详情`)
+///   pull down -> 2D dismiss (NEVER inside video player, NEVER on Comments tab,
+///   and completely disabled while any `MiniScaffold` bottom sheet is open!)
 class LiquidGlassDismissiblePage extends StatefulWidget {
   const LiquidGlassDismissiblePage({
     super.key,
     required this.child,
     required this.onDismiss,
     this.enabled = true,
-    this.edgeWidth = 48.0,
-    this.topPullBand = 112.0,
+    this.edgeWidth = 44.0,
+    this.topPullBand = 60.0,
     this.videoBottom,
+    this.videoBottomResolver,
     this.canSwipeRightFromBody,
     this.canPullDownFromBody,
     this.isBodySheetOpen,
@@ -1450,6 +1312,7 @@ class LiquidGlassDismissiblePage extends StatefulWidget {
   final double edgeWidth;
   final double topPullBand;
   final double? videoBottom;
+  final double Function()? videoBottomResolver;
   final bool Function()? canSwipeRightFromBody;
   final bool Function()? canPullDownFromBody;
   final bool Function()? isBodySheetOpen;
@@ -1583,6 +1446,7 @@ class _LiquidGlassDismissiblePageState
                   ..edgeWidth = widget.edgeWidth
                   ..topPullBand = widget.topPullBand
                   ..videoBottom = widget.videoBottom ?? widget.topPullBand
+                  ..videoBottomResolver = widget.videoBottomResolver
                   ..canSwipeRightFromBody = widget.canSwipeRightFromBody
                   ..canPullDownFromBody = widget.canPullDownFromBody
                   ..isBodySheetOpen = widget.isBodySheetOpen
@@ -1603,8 +1467,9 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
   Size screenSize = const Size(390, 844);
   double statusBarTop = 0.0;
   double edgeWidth = 48.0;
-  double topPullBand = 112.0;
+  double topPullBand = 60.0;
   double videoBottom = 320.0;
+  double Function()? videoBottomResolver;
   bool Function()? canSwipeRightFromBody;
   bool Function()? canPullDownFromBody;
   bool Function()? isBodySheetOpen;
@@ -1625,6 +1490,10 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
   @override
   void addAllowedPointer(PointerDownEvent event) {
     if (!enabled || _activePointer != null) return;
+    // Completely ignore touches while ANY MiniScaffold bottom sheet (评论详情,
+    // 选集, 简介, AI总结) is open so sheet pull-down/swipe-back can NEVER be
+    // hijacked to dismiss the underlying video page!
+    if (isBodySheetOpen?.call() ?? false) return;
     _activePointer = event.pointer;
     _downPos = event.position;
     _acceptedAxis = _DismissAxis.none;
@@ -1646,6 +1515,12 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
         return;
       }
 
+      if (isBodySheetOpen?.call() ?? false) {
+        resolve(GestureDisposition.rejected);
+        _reset();
+        return;
+      }
+
       final dx = delta.dx;
       final dy = delta.dy;
       final absDx = dx.abs();
@@ -1655,29 +1530,17 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
 
       final downX = _downPos.dx;
       final downY = _downPos.dy;
+      final liveVideoBottom = videoBottomResolver?.call() ?? videoBottom;
       final inLeftEdge = downX <= edgeWidth && downY >= statusBarTop * 0.5;
       final inRightEdge =
           downX >= screenSize.width - edgeWidth && downY >= statusBarTop * 0.5;
       final inTopBar = downY <= topPullBand;
-      final inCenterVideo =
-          downY > topPullBand &&
-          downY <= videoBottom &&
-          downX >= screenSize.width * 0.18 &&
-          downX <= screenSize.width * 0.82;
-      final inBody = downY > videoBottom;
-      final sheetOpen = isBodySheetOpen?.call() ?? false;
+      // Segmented tab bar ('详情 | 评论') directly below the video player
+      final inTabBar =
+          downY >= liveVideoBottom && downY <= liveVideoBottom + 56.0;
+      final inBody = downY > liveVideoBottom + 56.0;
 
-      // When a MiniScaffold bottom sheet (e.g. 评论详情 / 选集 / 简介 / AI总结)
-      // is open, NEVER hijack pull-down or body drags — let the bottom sheet's
-      // own drag-to-dismiss handle them cleanly without dragging the video page!
-      if (sheetOpen && (inBody || dy > 4.0)) {
-        resolve(GestureDisposition.rejected);
-        _reset();
-        return;
-      }
-
-      // 1) Left-edge swipe right (ultra-responsive 5pt threshold — wins cleanly
-      //    over PLVideoPlayer, TabBarView & child LongPressGestureRecognizers)
+      // 1) Left-edge swipe right
       if (inLeftEdge && dx > 5.0 && absDx > absDy * 0.80) {
         _accept(_DismissAxis.leftEdge, delta);
         return;
@@ -1689,17 +1552,18 @@ class _ZoomDismissGestureRecognizer extends OneSequenceGestureRecognizer {
         return;
       }
 
-      // 3) Pull down on top ambient bar, center video player, or scrolled-to-top body
+      // 3) Pull down ONLY on status bar, '详情 | 评论' tab bar, or scrolled-to-top
+      //    Tab 0 ('详情'/简介) body — NEVER inside video player, NEVER on Comments tab!
       final allowDown =
           inTopBar ||
-          inCenterVideo ||
+          inTabBar ||
           (inBody && (canPullDownFromBody?.call() ?? false));
       if (allowDown && dy > 8.0 && absDy > absDx * 1.10) {
         _accept(_DismissAxis.topDown, delta);
         return;
       }
 
-      // 4) Swipe right anywhere in Tab 0 (详情) body
+      // 4) Swipe right anywhere in Tab 0 ('详情') body
       if (inBody &&
           (canSwipeRightFromBody?.call() ?? false) &&
           dx > 13.0 &&

@@ -164,6 +164,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         VideoReplyController(heroTag: heroTag),
         tag: heroTag,
       );
+      // Prefetch comments at t = 0ms in parallel with the opening zoom animation
+      _videoReplyController.queryData();
     }
 
     videoSourceInit();
@@ -1435,12 +1437,23 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               !fullScreen &&
               !videoDetailController.plPlayerController.isPipMode &&
               !locked,
-          topPullBand: topBarH + 44.0,
+          topPullBand: topBarH,
           videoBottom: topBarH + videoDetailController.minVideoHeight,
-          canSwipeRightFromBody: () => videoDetailController.tabCtr.index == 0,
+          videoBottomResolver: () {
+            final r = videoDetailController.scrollRatio.value.clamp(0.0, 1.0);
+            final liveH =
+                videoDetailController.minVideoHeight * (1.0 - r) +
+                kToolbarHeight * r;
+            return topBarH + liveH;
+          },
+          canSwipeRightFromBody: () =>
+              !(videoDetailController.childKey.currentState?.hasBottomSheet ??
+                  false) &&
+              videoDetailController.tabCtr.index == 0,
           canPullDownFromBody: () =>
               !(videoDetailController.childKey.currentState?.hasBottomSheet ??
                   false) &&
+              videoDetailController.tabCtr.index == 0 &&
               (!videoDetailController.scrollCtr.hasClients ||
                   videoDetailController.scrollCtr.offset <= 2.0),
           isBodySheetOpen: () =>

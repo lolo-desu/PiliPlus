@@ -147,8 +147,12 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   Widget buildPage() {
     Widget child() => enableSlide ? slideList() : buildList();
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
+    final isDark = theme.brightness == Brightness.dark;
+    final sheetBg = isGlassSheet
+        ? (isDark ? const Color(0xFF141416) : const Color(0xFFF2F2F7))
+        : theme.canvasColor;
     return SimpleColoredBox(
-      color: isGlassSheet ? Colors.transparent : theme.canvasColor,
+      color: sheetBg,
       child: MiniScaffold(
         body: widget.isVideoDetail
             ? Column(
@@ -312,7 +316,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     final isDark = theme.brightness == Brightness.dark;
     return SliverPinnedHeader(
       backgroundColor: isGlassSheet
-          ? (isDark ? const Color(0xF518181C) : const Color(0xF5F2F2F7))
+          ? (isDark ? const Color(0xFF141416) : const Color(0xFFF2F2F7))
           : colorScheme.surface,
       child: Padding(
         padding: const .fromLTRB(12, 2.5, 6, 2.5),

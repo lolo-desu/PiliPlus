@@ -6,6 +6,9 @@ try {
     $versionName = $null
 
     $versionCode = [int](git rev-list --count HEAD).Trim()
+    if ($versionCode -le 1 -and $env:GITHUB_RUN_NUMBER) {
+        $versionCode = 6000 + [int]$env:GITHUB_RUN_NUMBER
+    }
 
     $commitHash = (git rev-parse HEAD).Trim()
 

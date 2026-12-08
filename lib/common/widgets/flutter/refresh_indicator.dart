@@ -520,10 +520,15 @@ class RefreshIndicatorState extends State<RefreshIndicator>
         _status == RefreshIndicatorStatus.refresh ||
         _status == RefreshIndicatorStatus.done;
 
+    final double topEdgeOffset = NativeIOSGlass.isIOS
+        ? MediaQuery.paddingOf(context).top
+        : 0.0;
+
     child = RefreshLayout(
       body: child,
       scale: _scaleFactor,
       position: _positionFactor,
+      edgeOffset: topEdgeOffset,
       indicator: _status == null
           ? null
           : AnimatedBuilder(

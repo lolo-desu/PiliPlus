@@ -1,8 +1,9 @@
-import 'dart:ui' as ui;
+import 'dart:math' as math;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/glass/glass.dart';
-import 'package:flutter/gestures.dart' show VerticalDragGestureRecognizer;
+import 'package:flutter/gestures.dart'
+    show DeviceGestureSettings, VerticalDragGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
 const double kBottomSheetDragHeight = 45.0;
@@ -57,15 +58,12 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
 
   _VerticalDragGestureRecognizer get verticalDragGestureRecognizer =>
       _verticalDragGestureRecognizer ??=
-          _VerticalDragGestureRecognizer(
-              debugOwner: this,
-              dragHeight: widget.dragHeight,
-            )
+          _VerticalDragGestureRecognizer(debugOwner: this)
             ..onStart = handleDragStart
             ..onUpdate = handleDragUpdate
             ..onEnd = _handleDragEnd
             ..onCancel = _handleDragCancel
-            ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+            ..gestureSettings = const DeviceGestureSettings(touchSlop: 6.0)
             ..onlyAcceptDragOnThreshold = true;
 
   @override
@@ -76,7 +74,15 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    verticalDragGestureRecognizer.addPointer(event);
+    // Check drag zone in BottomSheet_'s LOCAL coordinates (0 = top edge of
+    // sheet) instead of inside GestureRecognizer.isPointerAllowed where
+    // coordinates can be global screen Y (which broke pull-down on iOS!).
+    final effectiveDragH = NativeIOSGlass.isIOS
+        ? math.max(widget.dragHeight, 108.0)
+        : widget.dragHeight;
+    if (event.localPosition.dy <= effectiveDragH) {
+      verticalDragGestureRecognizer.addPointer(event);
+    }
   }
 
   @override
@@ -100,18 +106,16 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
     if (effectiveRadius != BorderRadius.zero) {
       final glass = LiquidGlassTheme.of(context);
       final spec = glass.regular;
-      final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
       final sheetRadius = NativeIOSGlass.isIOS
-          ? const BorderRadius.vertical(top: Radius.circular(32))
+          ? const BorderRadius.vertical(top: Radius.circular(28))
           : effectiveRadius;
 
-      if (NativeIOSGlass.isIOS && widget.enableBackdropBlur && !reduce) {
-        // Use clean Apple iOS 26 frosted sheet material instead of UIGlassEffect
-        // (UIGlassEffect is meant for small floating controls and casts a
-        // strong refractive edge halo/glow around large content sheets).
+      if (NativeIOSGlass.isIOS) {
+        // 100% opaque Apple iOS 26 sheet surface (ZERO UIGlassEffect halo,
+        // ZERO transparent BackdropFilter bleed-through from behind the sheet).
         final sheetFill = glass.isDark
-            ? const Color(0xEC18181C)
-            : const Color(0xF2F2F2F7);
+            ? const Color(0xFF141416)
+            : const Color(0xFFF2F2F7);
         final sheetRim = glass.isDark
             ? Colors.white.withValues(alpha: 0.14)
             : Colors.black.withValues(alpha: 0.06);
@@ -123,21 +127,18 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
             ),
             shadows: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: glass.isDark ? 0.36 : 0.12),
-                blurRadius: 20,
-                offset: const Offset(0, -4),
+                color: Colors.black.withValues(alpha: glass.isDark ? 0.42 : 0.14),
+                blurRadius: 24,
+                offset: const Offset(0, -6),
                 spreadRadius: -4,
               ),
             ],
           ),
           child: ClipRSuperellipse(
             borderRadius: sheetRadius,
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-              child: ColoredBox(
-                color: sheetFill,
-                child: content,
-              ),
+            child: ColoredBox(
+              color: sheetFill,
+              child: content,
             ),
           ),
         );
@@ -190,16 +191,5 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
 }
 
 class _VerticalDragGestureRecognizer extends VerticalDragGestureRecognizer {
-  _VerticalDragGestureRecognizer({
-    super.debugOwner,
-    this.dragHeight = kBottomSheetDragHeight,
-  });
-
-  final double dragHeight;
-
-  @override
-  bool isPointerAllowed(PointerEvent event) {
-    return event.localPosition.dy < dragHeight &&
-        super.isPointerAllowed(event as PointerDownEvent);
-  }
+  _VerticalDragGestureRecognizer({super.debugOwner});
 }

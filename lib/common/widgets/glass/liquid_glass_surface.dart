@@ -714,6 +714,44 @@ class LiquidGlassModalContainer extends StatelessWidget {
         ],
       );
     }
+    if (NativeIOSGlass.isIOS) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final fill = isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7);
+      final rim = isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : Colors.black.withValues(alpha: 0.06);
+      Widget container = ClipRSuperellipse(
+        borderRadius: borderRadius,
+        child: ColoredBox(
+          color: fill,
+          child: padding != null ? Padding(padding: padding!, child: body) : body,
+        ),
+      );
+      container = DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: RoundedSuperellipseBorder(
+            borderRadius: borderRadius,
+            side: BorderSide(color: rim, width: 0.5),
+          ),
+          shadows: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.14),
+              blurRadius: 26,
+              offset: const Offset(0, 8),
+              spreadRadius: -4,
+            ),
+          ],
+        ),
+        child: container,
+      );
+      if (constraints != null) {
+        container = ConstrainedBox(constraints: constraints!, child: container);
+      }
+      if (margin != null) {
+        container = Padding(padding: margin!, child: container);
+      }
+      return container;
+    }
     return LiquidGlassSurface(
       variant: variant,
       borderRadius: borderRadius,
