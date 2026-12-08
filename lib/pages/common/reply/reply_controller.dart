@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/widgets/colored_box_transition.dart';
 import 'package:PiliPlus/common/widgets/flutter/text_field/controller.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/grpc/bilibili/main/community/reply/v1.pb.dart'
     show MainListReply, ReplyInfo, SubjectControl, Mode, CursorReply;
 import 'package:PiliPlus/http/loading_state.dart';
@@ -73,13 +74,38 @@ mixin ReplyLocateMixin<T>
   Animation<Color?> colorAnim(ColorScheme colorScheme) =>
       _colorAnim ??= colorAnimController.drive(
         ColorTween(
-          begin: colorScheme.onInverseSurface,
-          end: colorScheme.surface,
-        ).chain(CurveTween(curve: const Interval(0.8, 1.0))),
+          begin: NativeIOSGlass.isIOS
+              ? colorScheme.primary.withValues(
+                  alpha: colorScheme.brightness == Brightness.dark
+                      ? 0.18
+                      : 0.11,
+                )
+              : colorScheme.onInverseSurface,
+          end: NativeIOSGlass.isIOS ? Colors.transparent : colorScheme.surface,
+        ).chain(
+          CurveTween(
+            curve: NativeIOSGlass.isIOS
+                ? const Interval(0.35, 1.0, curve: Curves.easeOut)
+                : const Interval(0.8, 1.0),
+          ),
+        ),
       );
 
-  Widget colorAnimWrapper(ColorScheme colorScheme, Widget child) =>
-      ColoredBoxTransition(color: colorAnim(colorScheme), child: child);
+  Widget colorAnimWrapper(ColorScheme colorScheme, Widget child) {
+    if (NativeIOSGlass.isIOS) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          child: ColoredBoxTransition(
+            color: colorAnim(colorScheme),
+            child: child,
+          ),
+        ),
+      );
+    }
+    return ColoredBoxTransition(color: colorAnim(colorScheme), child: child);
+  }
 
   @override
   void didChangeDependencies(BuildContext context) {

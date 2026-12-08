@@ -11,8 +11,11 @@ import 'package:PiliPlus/models/horizontal_video_model.dart';
 import 'package:PiliPlus/models_new/video/video_detail/dimension.dart';
 import 'package:PiliPlus/utils/date_utils.dart';
 import 'package:PiliPlus/utils/duration_utils.dart';
+import 'package:PiliPlus/utils/extension/num_ext.dart';
+import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:cached_network_image_ce/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 // 视频卡片 - 水平布局
@@ -38,29 +41,83 @@ class VideoCardH extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Stack(
-      clipBehavior: .none,
-      children: [
-        LiquidGlassCard(
-          translucent: true,
-          margin: const .symmetric(
-            horizontal: Style.safeSpace,
-            vertical: 3.5,
-          ),
-          borderRadius: const .all(.circular(14)),
-          padding: const .fromLTRB(6, 6, 8, 6),
-          onLongPress: onLongPress,
-          onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
-          onTap: () {
-            final origin = LiquidGlassZoomOrigin.capture(
-              context,
-              coverUrl: videoItem.cover,
-              title: videoItem.title,
-              cardRadius: 14.0,
-            );
-            (onTap ?? () => pushVideoH(videoItem, zoomOrigin: origin))();
-          },
-          child: Row(
+    final Object cardKey = Object.hash(
+      'video_card_h',
+      videoItem.bvid ?? videoItem.aid ?? videoItem,
+    );
+    return ValueListenableBuilder<Object?>(
+      valueListenable: LiquidGlassZoomOrigin.activeHiddenCardKey,
+      builder: (context, hiddenKey, child) {
+        final hidden = hiddenKey != null && hiddenKey == cardKey;
+        return Visibility(
+          visible: !hidden,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: child!,
+        );
+      },
+      child: Stack(
+        clipBehavior: .none,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Style.safeSpace,
+              vertical: 3.5,
+            ),
+            child: Builder(
+              builder: (innerCardCtx) => LiquidGlassCard(
+                    translucent: true,
+                    borderRadius: const .all(.circular(14)),
+                    padding: const .fromLTRB(6, 6, 8, 6),
+                    onLongPress: onLongPress,
+                    onSecondaryTap: PlatformUtils.isMobile ? null : onLongPress,
+                    onTap: () {
+                      ImageProvider? cachedCover;
+                      final cover = videoItem.cover;
+                      if (cover != null && cover.isNotEmpty) {
+                        final ro = innerCardCtx.findRenderObject();
+                        int? memH;
+                        if (ro is RenderBox && ro.hasSize) {
+                          memH = (ro.size.height - 12).cacheSize(innerCardCtx);
+                        }
+                        final rawProvider = CachedNetworkImageProvider(
+                          ImageUtils.thumbnailUrl(cover, 1),
+                        );
+                        cachedCover = ResizeImage.resizeIfNeeded(
+                          null,
+                          memH,
+                          rawProvider,
+                        );
+                      }
+                      String pubdate = DateFormatUtils.dateFormat(
+                        videoItem.pubdate!,
+                      );
+                      if (pubdate != '') pubdate += '  ';
+                      final origin = LiquidGlassZoomOrigin.capture(
+                        innerCardCtx,
+                        coverUrl: cover,
+                        coverImageProvider: cachedCover,
+                        title: videoItem.title,
+                        ownerName: videoItem.owner.name?.toString(),
+                        pubdateText: pubdate,
+                        durationText: videoItem.duration > 0
+                            ? DurationUtils.formatDuration(videoItem.duration)
+                            : null,
+                        viewCount: videoItem.isLive != true
+                            ? videoItem.stat.view
+                            : null,
+                        danmakuCount: videoItem.isLive != true
+                            ? videoItem.stat.danmu
+                            : null,
+                        coverAspectRatio: Style.aspectRatio,
+                        cardRadius: 14.0,
+                        cardKey: cardKey,
+                        isHorizontalCard: true,
+                      );
+                      (onTap ?? () => pushVideoH(videoItem, zoomOrigin: origin))();
+                    },
+                    child: Row(
             crossAxisAlignment: .start,
             children: [
               AspectRatio(
@@ -130,21 +187,24 @@ class VideoCardH extends StatelessWidget {
               const SizedBox(width: 10),
               content(theme),
             ],
-          ),
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              bottom: 4,
+              right: Style.safeSpace + 2,
+              width: 29,
+              height: 29,
+              child: VideoPopupMenu(
+                iconSize: 17,
+                videoItem: videoItem,
+                onRemove: onRemove,
+              ),
+            ),
+          ],
         ),
-        Positioned(
-          bottom: 4,
-          right: Style.safeSpace + 2,
-          width: 29,
-          height: 29,
-          child: VideoPopupMenu(
-            iconSize: 17,
-            videoItem: videoItem,
-            onRemove: onRemove,
-          ),
-        ),
-      ],
-    );
+      );
   }
 
   Widget content(ThemeData theme) {

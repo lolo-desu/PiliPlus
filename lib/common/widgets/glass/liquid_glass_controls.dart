@@ -467,11 +467,13 @@ class LiquidGlassZoomOriginData {
     this.coverImageProvider,
     this.title,
     this.ownerName,
+    this.pubdateText,
     this.durationText,
     this.viewCount,
     this.danmakuCount,
     this.badgeText,
     this.isFollowed = false,
+    this.isHorizontalCard = false,
     this.coverAspectRatio = 16.0 / 10.0,
     this.cardRadius = 16.0,
     this.cardKey,
@@ -483,25 +485,36 @@ class LiquidGlassZoomOriginData {
   final ImageProvider? coverImageProvider;
   final String? title;
   final String? ownerName;
+  final String? pubdateText;
   final String? durationText;
   final dynamic viewCount;
   final dynamic danmakuCount;
   final String? badgeText;
   final bool isFollowed;
+  final bool isHorizontalCard;
   final double coverAspectRatio;
   final double cardRadius;
   final Object? cardKey;
 
-  Rect resolveLiveRect() {
-    final live = cardRectResolver?.call();
-    if (live != null &&
-        live.left.isFinite &&
-        live.top.isFinite &&
-        live.width > 20 &&
-        live.height > 20) {
-      return live;
+  /// Resolves the source card's live on-screen [Rect], or returns `null` if
+  /// the source widget was unmounted or scrolled completely outside [viewport].
+  Rect? resolveLiveRect([Rect? viewport]) {
+    if (cardRectResolver == null) {
+      if (viewport != null && !cardRect.overlaps(viewport)) return null;
+      return cardRect;
     }
-    return cardRect;
+    final live = cardRectResolver!.call();
+    if (live == null ||
+        !live.left.isFinite ||
+        !live.top.isFinite ||
+        live.width <= 20 ||
+        live.height <= 20) {
+      return null;
+    }
+    if (viewport != null && !live.overlaps(viewport)) {
+      return null;
+    }
+    return live;
   }
 }
 
@@ -525,11 +538,13 @@ abstract final class LiquidGlassZoomOrigin {
     ImageProvider? coverImageProvider,
     String? title,
     String? ownerName,
+    String? pubdateText,
     String? durationText,
     dynamic viewCount,
     dynamic danmakuCount,
     String? badgeText,
     bool isFollowed = false,
+    bool isHorizontalCard = false,
     double coverAspectRatio = 16.0 / 10.0,
     double cardRadius = 16.0,
     Object? cardKey,
@@ -558,11 +573,13 @@ abstract final class LiquidGlassZoomOrigin {
       coverImageProvider: coverImageProvider,
       title: title,
       ownerName: ownerName,
+      pubdateText: pubdateText,
       durationText: durationText,
       viewCount: viewCount,
       danmakuCount: danmakuCount,
       badgeText: badgeText,
       isFollowed: isFollowed,
+      isHorizontalCard: isHorizontalCard,
       coverAspectRatio: coverAspectRatio,
       cardRadius: cardRadius,
       cardKey: cardKey,
@@ -761,11 +778,14 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     }
   }
 
+  Rect? _lastViewport;
+
   void _refreshLiveOriginRect() {
-    final resolved = _originData?.resolveLiveRect();
-    if (resolved != null) {
-      _liveOriginRect = resolved;
+    if (_originData == null) {
+      _liveOriginRect = null;
+      return;
     }
+    _liveOriginRect = _originData.resolveLiveRect(_lastViewport);
   }
 
   @override
@@ -991,19 +1011,24 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     final screenSize = MediaQuery.sizeOf(context);
     final screenPadding = MediaQuery.paddingOf(context);
     final screenRect = Offset.zero & screenSize;
-    final origin =
-        _liveOriginRect ??
-        _originData?.cardRect ??
-        Rect.fromCenter(
-          center: screenRect.center,
-          width: screenSize.width * 0.46,
-          height: screenSize.height * 0.28,
-        );
-    final cardRadius = _originData?.cardRadius ?? 16.0;
+    _lastViewport = screenRect;
+    final hasValidOrigin =
+        _originData != null &&
+        _originData.coverImageProvider != null &&
+        _liveOriginRect != null &&
+        _liveOriginRect!.overlaps(screenRect);
+    final origin = hasValidOrigin
+        ? _liveOriginRect!
+        : Rect.fromCenter(
+            center: screenRect.center,
+            width: screenSize.width * 0.86,
+            height: screenSize.height * 0.86,
+          );
+    final cardRadius = hasValidOrigin ? _originData.cardRadius : 32.0;
     final isPortraitScreen = screenSize.height >= screenSize.width;
     // Matches VideoDetailPageV's pure ambient status bar height (padding.top)
     final topBarHeight = isPortraitScreen ? screenPadding.top : 0.0;
-    final hasCardShell = _originData?.coverImageProvider != null;
+    final hasCardShell = hasValidOrigin;
 
     final scopedChild = LiquidGlassRouteTransitionScope(
       isTransitioning: _isTransitioning,
@@ -1020,6 +1045,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
         final double yShiftFactor;
         final double cardOverlayOpacity;
         final double shadowWeight;
+        double routeOpacity = 1.0;
 
         if (_interactiveDismissing) {
           // 1) Interactive 2D drag — crisp rounded playing sheet following finger
@@ -1030,11 +1056,11 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
             final extraShrink = (dragDist / (screenSize.shortestSide * 1.4))
                 .clamp(0.0, 0.22);
             final w = (base.width * (1.0 - extraShrink)).clamp(
-              origin.width,
+              hasValidOrigin ? origin.width : 80.0,
               screenSize.width,
             );
             final h = (base.height * (1.0 - extraShrink)).clamp(
-              origin.height,
+              hasValidOrigin ? origin.height : 80.0,
               screenSize.height,
             );
             rect = Rect.fromCenter(
@@ -1063,9 +1089,11 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
             shadowWeight = (shrink * 2.5).clamp(0.0, 1.0);
           }
         } else if (animation.status == AnimationStatus.reverse) {
-          // 2) Reverse pop — continuously flies from finger-release frame right
-          //    back into the EMPTY source card slot, morphing from detail page
-          //    back into the exact rounded VideoCard!
+          // 2) Reverse pop:
+          //    - WITH valid on-screen source card: fly seamlessly back into the
+          //      EMPTY card slot, morphing into the exact rounded VideoCard.
+          //    - WITHOUT return source (Apple iOS 26 design): shrink smoothly
+          //      down to infinitesimal (1x1pt) and fade out cleanly!
           final denom = _releaseProgress > 0.05 ? _releaseProgress : 1.0;
           final u = (raw / denom).clamp(0.0, 1.0);
           final t = 1.0 - _kIOSZoomCloseCurve.transform(1.0 - u);
@@ -1086,16 +1114,29 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
             startRadius = (startShrink * 84.0).clamp(0.0, 42.0);
           }
 
-          rect = Rect.lerp(origin, startRect, t)!;
-          radius = lerpDouble(cardRadius, startRadius, t)!;
-          scrimAlpha = 0.48 * t;
-          yShiftFactor = 1.0 - t;
-          cardOverlayOpacity = hasCardShell
-              ? ((0.68 - t) / 0.50).clamp(0.0, 1.0)
-              : 0.0;
-          // Fade drop shadow smoothly to exact 0.0 BEFORE landing in the flat
-          // Home card slot so there is ZERO shadow pop on route completion!
-          shadowWeight = Curves.easeInCubic.transform(t);
+          if (hasValidOrigin) {
+            rect = Rect.lerp(origin, startRect, t)!;
+            radius = lerpDouble(cardRadius, startRadius, t)!;
+            scrimAlpha = 0.48 * t;
+            yShiftFactor = 1.0 - t;
+            cardOverlayOpacity = ((0.72 - t) / 0.48).clamp(0.0, 1.0);
+            shadowWeight = Curves.easeInCubic.transform(t);
+          } else {
+            // Native iOS 26 source-less vanish: shrink continuously to
+            // infinitesimal point while softly fading out!
+            final vanishTarget = Rect.fromCenter(
+              center: startRect.center,
+              width: 1.0,
+              height: 1.0,
+            );
+            rect = Rect.lerp(vanishTarget, startRect, t)!;
+            radius = lerpDouble(48.0, math.max(startRadius, 24.0), t)!;
+            scrimAlpha = 0.48 * t;
+            yShiftFactor = 0.0;
+            cardOverlayOpacity = 0.0;
+            shadowWeight = Curves.easeInCubic.transform(t);
+            routeOpacity = Curves.easeOutQuad.transform(t).clamp(0.0, 1.0);
+          }
         } else if (raw >= 0.999) {
           // 3) Settled at full screen — zero clip, zero transform, native glass live
           _interruptBaseRect = null;
@@ -1108,17 +1149,20 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           shadowWeight = 0.0;
         } else {
           // 4) Forward open — exact VideoCard lifts out of its empty slot and
-          //    morphs continuously into the live-loading VideoDetailPage!
+          //    morphs continuously into the live-loading VideoDetailPage (or
+          //    expands cleanly from center when opened without a source card).
           final t = _kIOSZoomOpenCurve.transform(raw);
           rect = Rect.lerp(origin, screenRect, t)!;
           radius = lerpDouble(cardRadius, 0.0, t)!;
           scrimAlpha = 0.48 * t;
-          yShiftFactor = 1.0 - t;
+          yShiftFactor = hasValidOrigin ? (1.0 - t) : 0.0;
           cardOverlayOpacity = hasCardShell
               ? (1.0 - (t / 0.42)).clamp(0.0, 1.0)
               : 0.0;
-          // Swell gently off the flat card and dissolve to 0.0 at full screen.
           shadowWeight = math.sin(t * math.pi).clamp(0.0, 1.0);
+          if (!hasValidOrigin) {
+            routeOpacity = Curves.easeOut.transform(t).clamp(0.0, 1.0);
+          }
         }
 
         _lastVisualRect = rect;
@@ -1128,9 +1172,10 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
             !_interactiveDismissing &&
             animation.status != AnimationStatus.reverse &&
             raw >= 0.999;
+        final minScale = hasValidOrigin ? 0.25 : 0.005;
         final scale = isSettled
             ? 1.0
-            : (rect.width / screenSize.width).clamp(0.25, 1.0);
+            : (rect.width / screenSize.width).clamp(minScale, 1.0);
         final yShift = isSettled ? 0.0 : -topBarHeight * scale * yShiftFactor;
 
         // Keep ONE constant widget tree shape across all states so child
@@ -1239,26 +1284,29 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
               ),
               Positioned.fromRect(
                 rect: rect,
-                child: isSettled || shadowWeight <= 0.005
-                    ? clippedBody
-                    : DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.all(
-                            Radius.circular(radius),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(
-                                alpha: 0.28 * shadowWeight,
-                              ),
-                              blurRadius: 24 * shadowWeight,
-                              spreadRadius: -4 * shadowWeight,
-                              offset: Offset(0, 8 * shadowWeight),
+                child: Opacity(
+                  opacity: routeOpacity,
+                  child: isSettled || shadowWeight <= 0.005
+                      ? clippedBody
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.all(
+                              Radius.circular(radius),
                             ),
-                          ],
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: 0.28 * shadowWeight,
+                                ),
+                                blurRadius: 24 * shadowWeight,
+                                spreadRadius: -4 * shadowWeight,
+                                offset: Offset(0, 8 * shadowWeight),
+                              ),
+                            ],
+                          ),
+                          child: clippedBody,
                         ),
-                        child: clippedBody,
-                      ),
+                ),
               ),
             ],
           ),
@@ -1285,6 +1333,159 @@ class _CardMorphShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final glass = LiquidGlassTheme.of(context);
+    final metaColor = theme.colorScheme.outline;
+
+    if (origin.isHorizontalCard) {
+      // Exact 1:1 visual replica of `VideoCardH` (Related videos / History /
+      // Fav horizontal glass cards) so returning to a horizontal card slot
+      // matches thumbnail, font size, margins, and translucent glass rim!
+      final isIOS = NativeIOSGlass.isIOS;
+      final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
+      final useTranslucent = isIOS && !reduce;
+      final cardColor = useTranslucent
+          ? (glass.isDark
+                ? Colors.white.withValues(alpha: 0.085)
+                : Colors.white.withValues(alpha: 0.74))
+          : glass.cardColor;
+      final cardSide = useTranslucent
+          ? BorderSide(
+              color: glass.isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : Colors.white.withValues(alpha: 0.88),
+              width: 0.6,
+            )
+          : BorderSide.none;
+      final titleFontSize = theme.textTheme.bodyMedium?.fontSize ?? 14.0;
+      final hasStats =
+          origin.viewCount != null || origin.danmakuCount != null;
+
+      return Material(
+        color: cardColor,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(radius)),
+          side: cardSide,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final innerH = math.max(1.0, constraints.maxHeight - 12.0);
+            final thumbW = math.min(
+              constraints.maxWidth * 0.48,
+              innerH * origin.coverAspectRatio,
+            );
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(6, 6, 8, 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: math.max(1.0, thumbW),
+                        height: innerH,
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(10),
+                          ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image(
+                                image: origin.coverImageProvider!,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                              ),
+                              if (origin.durationText?.isNotEmpty == true)
+                                PBadge(
+                                  right: 6.0,
+                                  bottom: 6.0,
+                                  type: PBadgeType.gray,
+                                  text: origin.durationText,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      if (constraints.maxWidth - thumbW > 48)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: origin.title?.isNotEmpty == true
+                                    ? Text(
+                                        origin.title!,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: titleFontSize,
+                                          height: 1.42,
+                                          letterSpacing: 0.3,
+                                          color: theme.colorScheme.onSurface,
+                                          decoration: TextDecoration.none,
+                                        ),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                              if ((origin.pubdateText?.isNotEmpty == true) ||
+                                  (origin.ownerName?.isNotEmpty == true))
+                                Text(
+                                  '${origin.pubdateText ?? ''}${origin.ownerName ?? ''}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1,
+                                    color: metaColor,
+                                    decoration: TextDecoration.none,
+                                  ),
+                                ),
+                              if (hasStats) ...[
+                                const SizedBox(height: 3),
+                                Row(
+                                  spacing: 8,
+                                  children: [
+                                    if (origin.viewCount != null)
+                                      StatWidget(
+                                        type: StatType.play,
+                                        value: origin.viewCount,
+                                      ),
+                                    if (origin.danmakuCount != null)
+                                      StatWidget(
+                                        type: StatType.danmaku,
+                                        value: origin.danmakuCount,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  bottom: 1,
+                  right: 2,
+                  width: 29,
+                  height: 29,
+                  child: Center(
+                    child: Icon(
+                      Icons.more_vert_outlined,
+                      size: 17,
+                      color: metaColor,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
+
     final cardSurface = glass.cardColor;
     final titleStyle =
         (theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14)).copyWith(
@@ -1292,7 +1493,6 @@ class _CardMorphShell extends StatelessWidget {
           color: theme.colorScheme.onSurface,
           decoration: TextDecoration.none,
         );
-    final metaColor = theme.colorScheme.outline;
     final ownerFontSize = theme.textTheme.labelMedium?.fontSize ?? 12.0;
 
     return Material(

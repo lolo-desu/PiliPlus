@@ -549,16 +549,16 @@ class _DownwardAmbientDissolvePainter extends CustomPainter {
 
   static const _stops = <double>[
     0.0,
-    0.09,
-    0.18,
-    0.27,
-    0.36,
-    0.45,
-    0.55,
+    0.08,
+    0.16,
+    0.25,
+    0.34,
+    0.44,
+    0.54,
     0.64,
-    0.73,
-    0.82,
-    0.91,
+    0.74,
+    0.84,
+    0.90,
     1.0,
   ];
 
@@ -567,25 +567,38 @@ class _DownwardAmbientDissolvePainter extends CustomPainter {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
     // Glow strength at y=0 (directly under video): 0.56 in Dark, 0.42 in Light,
-    // tapering smoothly to exact 0.0 (veil alpha = 1.0) at y=height.
+    // reaching exact 0.0 (100% opaque surfaceColor) by s = 0.88 and holding
+    // solid surfaceColor across the bottom 12% buffer so Retina subpixel
+    // clipping NEVER exposes a 1px horizontal white seam!
     final peakGlow = (isDark ? 0.56 : 0.42) * (1.0 - scrollFade);
     final colors = <Color>[
       for (final s in _stops)
-        surfaceColor.withValues(
-          alpha: (1.0 - peakGlow * math.pow(0.5 * (1.0 + math.cos(math.pi * s)), 1.75))
-              .clamp(0.0, 1.0),
-        ),
+        () {
+          final norm = (s / 0.88).clamp(0.0, 1.0);
+          final glow = norm >= 1.0
+              ? 0.0
+              : peakGlow *
+                    math.pow(0.5 * (1.0 + math.cos(math.pi * norm)), 1.75);
+          return surfaceColor.withValues(alpha: (1.0 - glow).clamp(0.0, 1.0));
+        }(),
     ];
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset.zero,
-          Offset(0, size.height),
-          colors,
-          _stops,
-        ),
-    );
+    canvas
+      ..drawRect(
+        rect,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset.zero,
+            Offset(0, size.height),
+            colors,
+            _stops,
+          ),
+      )
+      // Extra 3px solid bottom cap guarantees zero subpixel bleed at the bottom
+      // edge of the ClipRect on 3x Retina Metal displays.
+      ..drawRect(
+        Rect.fromLTWH(0, size.height - 3.0, size.width, 4.0),
+        Paint()..color = surfaceColor,
+      );
   }
 
   @override

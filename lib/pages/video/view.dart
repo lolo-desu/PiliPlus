@@ -632,7 +632,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           top: 0,
                           left: 0,
                           right: 0,
-                          height: 156,
+                          height: 176,
                           child: IgnorePointer(
                             child: Obx(() {
                               final scrollRatio =
