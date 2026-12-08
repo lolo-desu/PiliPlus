@@ -616,23 +616,104 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             },
             body: MiniScaffold(
               key: videoDetailController.childKey,
-              body: Column(
-                children: [
-                  buildTabBar(onTap: videoDetailController.animToTop),
-                  Expanded(
-                    child: tabBarView(
-                      hitTestBehavior: .translucent,
-                      controller: videoDetailController.tabCtr,
+              body: NativeIOSGlass.isIOS && isPortrait
+                  ? Stack(
+                      fit: StackFit.expand,
                       children: [
-                        videoIntro(isHorizontal: false, needCtr: false),
-                        if (videoDetailController.showReply)
-                          videoReplyPanel(isNested: true),
-                        if (_shouldShowSeasonPanel) seasonPanel,
+                        // Layer 0: YouTube Ambient Mode real-time GPU downward
+                        // light spill directly below the 16:9 video player,
+                        // glowing softly behind the floating `详情 | 评论` glass
+                        // capsule and dissolving seamlessly into canvas.
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: 156,
+                          child: IgnorePointer(
+                            child: Obx(() {
+                              final scrollRatio =
+                                  videoDetailController.scrollRatio.value;
+                              final coverUrl =
+                                  videoDetailController.cover.value;
+                              final videoReady =
+                                  videoDetailController.videoState.value;
+                              final route = ModalRoute.of(context);
+                              final cachedCoverProvider =
+                                  route is LiquidGlassZoomPageRoute
+                                  ? route.zoomOrigin?.coverImageProvider
+                                  : null;
+                              return LiveVideoAmbientSpill(
+                                plPlayerController:
+                                    videoDetailController.plPlayerController,
+                                coverUrl: coverUrl,
+                                initialCoverProvider: cachedCoverProvider,
+                                isDark:
+                                    colorScheme.brightness == Brightness.dark,
+                                surfaceColor: colorScheme.surface,
+                                scrollRatio: scrollRatio,
+                                videoReady: videoReady,
+                              );
+                            }),
+                          ),
+                        ),
+                        // Layer 1: Full-bleed intro/comments extending behind
+                        // the floating capsule with top padding = 52pt (so
+                        // scroll offset 0 sits cleanly below the capsule and
+                        // scrolling up dissolves softly behind it!).
+                        Builder(
+                          builder: (ctx) {
+                            final mq = MediaQuery.of(ctx);
+                            return MediaQuery(
+                              data: mq.copyWith(
+                                padding: mq.padding.copyWith(top: 52.0),
+                              ),
+                              child: tabBarView(
+                                hitTestBehavior: .translucent,
+                                controller: videoDetailController.tabCtr,
+                                children: [
+                                  videoIntro(
+                                    isHorizontal: false,
+                                    needCtr: false,
+                                  ),
+                                  if (videoDetailController.showReply)
+                                    videoReplyPanel(isNested: true),
+                                  if (_shouldShowSeasonPanel) seasonPanel,
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                        // Layer 2: Floating 120fps swipe-synced translucent
+                        // Liquid Glass `详情 | 评论` capsule over ambient light
+                        // and top-dissolving content.
+                        Positioned(
+                          top: 8,
+                          left: 14,
+                          right: 14,
+                          height: 36,
+                          child: buildTabBar(
+                            onTap: videoDetailController.animToTop,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        buildTabBar(onTap: videoDetailController.animToTop),
+                        Expanded(
+                          child: tabBarView(
+                            hitTestBehavior: .translucent,
+                            controller: videoDetailController.tabCtr,
+                            children: [
+                              videoIntro(isHorizontal: false, needCtr: false),
+                              if (videoDetailController.showReply)
+                                videoReplyPanel(isNested: true),
+                              if (_shouldShowSeasonPanel) seasonPanel,
+                            ],
+                          ),
+                        ),
                       ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
         );
@@ -1641,29 +1722,23 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           }
           return text;
         }).toList();
-        return NativeIOSSegmentedTabBar(
+        return LiquidGlassSyncedSegmentedTabBar(
           labels: labels,
           controller: videoDetailController.tabCtr,
-          height: 34,
+          height: 36,
           onTap: (value) {
             if (!videoDetailController.tabCtr.indexIsChanging) {
               animToTop(value);
             }
           },
-          fallback: flutterTabBar,
         );
       });
     }
 
     if (NativeIOSGlass.isIOS && isPortrait && tabs.isNotEmpty) {
-      // MiniBili full-width native UISegmentedControl directly beneath the video
-      return SizedBox(
-        height: 48,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: tabBar(),
-        ),
-      );
+      // Floats directly inside the portrait Stack over live ambient video spill
+      // and top-dissolving intro/comment scroll views.
+      return tabBar();
     }
 
     return SizedBox(
@@ -2070,6 +2145,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       return localIntroPanel(needCtr: needCtr);
     }
 
+    final useFloatingTopFade = NativeIOSGlass.isIOS && isPortrait && !needCtr;
     Widget child = CustomScrollView(
       key: const PageStorageKey(CommonIntroController),
       controller: needCtr
@@ -2077,6 +2153,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           : null,
       physics: !needCtr ? platformAlwaysClampingPhysics : null,
       slivers: [
+        if (useFloatingTopFade)
+          const SliverToBoxAdapter(child: SizedBox(height: 52)),
         if (videoDetailController.isUgc) ...[
           UgcIntroPanel(
             key: videoIntroKey,
@@ -2123,6 +2201,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         ),
       ],
     );
+
+    if (useFloatingTopFade) {
+      child = LiquidGlassTopEdgeFade(
+        fadeStart: 8.0,
+        fadeEnd: 48.0,
+        child: child,
+      );
+    }
 
     if (videoDetailController.isPlayAll) {
       child = IntroLayout(

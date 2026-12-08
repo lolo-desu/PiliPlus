@@ -312,3 +312,285 @@ class _StatusBarCosineVeilPainter extends CustomPainter {
   bool shouldRepaint(_StatusBarCosineVeilPainter oldDelegate) =>
       oldDelegate.isDark != isDark || oldDelegate.surfaceColor != surfaceColor;
 }
+
+/// YouTube Ambient Mode-style real-time 60/120fps downward light spill directly
+/// below the portrait 16:9 video player.
+///
+/// Mirrors the bottom edge of the live playing `media_kit` GPU `Texture` (or
+/// instant RAM-cached cover before the first frame decodes) downward behind the
+/// floating `详情 | 评论` Liquid Glass capsule and gently dissolves it into
+/// [surfaceColor] with a 12-stop C2-continuous cosine curve (zero seam, zero
+/// ShaderMask/BackdropFilter conflicts).
+class LiveVideoAmbientSpill extends StatefulWidget {
+  const LiveVideoAmbientSpill({
+    super.key,
+    required this.plPlayerController,
+    required this.coverUrl,
+    this.initialCoverProvider,
+    required this.isDark,
+    required this.surfaceColor,
+    required this.scrollRatio,
+    required this.videoReady,
+  });
+
+  final PlPlayerController plPlayerController;
+  final String coverUrl;
+  final ImageProvider? initialCoverProvider;
+  final bool isDark;
+  final Color surfaceColor;
+  final double scrollRatio;
+  final bool videoReady;
+
+  @override
+  State<LiveVideoAmbientSpill> createState() => _LiveVideoAmbientSpillState();
+}
+
+class _LiveVideoAmbientSpillState extends State<LiveVideoAmbientSpill> {
+  VideoController? _boundVideoController;
+  StreamSubscription<(int, int)>? _sizeSub;
+  bool _hasVideoSize = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncVideoController();
+  }
+
+  @override
+  void didUpdateWidget(LiveVideoAmbientSpill oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncVideoController();
+  }
+
+  @override
+  void dispose() {
+    _sizeSub?.cancel();
+    super.dispose();
+  }
+
+  void _syncVideoController() {
+    final vc = widget.plPlayerController.videoController;
+    if (identical(vc, _boundVideoController)) {
+      if (vc != null) {
+        final has = vc.player.state.width > 0 && vc.player.state.height > 0;
+        if (has != _hasVideoSize) {
+          _hasVideoSize = has;
+        }
+      }
+      return;
+    }
+    _sizeSub?.cancel();
+    _sizeSub = null;
+    _boundVideoController = vc;
+    if (vc == null) {
+      _hasVideoSize = false;
+      return;
+    }
+    final state = vc.player.state;
+    _hasVideoSize = state.width > 0 && state.height > 0;
+    _sizeSub = vc.player.stream.size.listen((size) {
+      final has = size.$1 > 0 && size.$2 > 0;
+      if (has != _hasVideoSize && mounted) {
+        setState(() {
+          _hasVideoSize = has;
+        });
+      }
+    });
+  }
+
+  ImageProvider? _coverProvider() {
+    if (widget.initialCoverProvider != null) {
+      return widget.initialCoverProvider;
+    }
+    if (widget.coverUrl.isNotEmpty) {
+      return CachedNetworkImageProvider(
+        ImageUtils.thumbnailUrl(widget.coverUrl, 1),
+      );
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _syncVideoController();
+    final fadeOut = widget.scrollRatio.clamp(0.0, 1.0);
+    if (fadeOut >= 0.99) {
+      return const SizedBox.shrink();
+    }
+
+    final vc = _boundVideoController;
+    final coverProvider = _coverProvider();
+
+    return RepaintBoundary(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width =
+              constraints.maxWidth.isFinite && constraints.maxWidth > 0
+              ? constraints.maxWidth
+              : MediaQuery.sizeOf(context).width;
+          final videoHeight = width * 9.0 / 16.0;
+
+          Widget buildDownwardGlow(Widget source) {
+            // Flip vertically and align to TOP edge: the video's bottom pixel
+            // row maps directly to y = 0 right beneath the player and radiates
+            // downward as a soft YouTube Ambient Mode halo!
+            return ImageFiltered(
+              imageFilter: ui.ImageFilter.blur(
+                sigmaX: 34,
+                sigmaY: 34,
+                tileMode: ui.TileMode.mirror,
+              ),
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                minWidth: width,
+                maxWidth: width,
+                minHeight: videoHeight,
+                maxHeight: videoHeight,
+                child: Transform.flip(
+                  flipY: true,
+                  child: SizedBox(
+                    width: width,
+                    height: videoHeight,
+                    child: source,
+                  ),
+                ),
+              ),
+            );
+          }
+
+          final Widget? coverGlow = coverProvider == null
+              ? null
+              : buildDownwardGlow(
+                  Image(
+                    image: coverProvider,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) =>
+                        ColoredBox(color: widget.surfaceColor),
+                  ),
+                );
+
+          Widget? liveGlow;
+          if (vc != null) {
+            liveGlow = ListenableBuilder(
+              listenable: Listenable.merge([vc.id, vc.rect]),
+              builder: (context, _) {
+                final id = vc.id.value;
+                final rect = vc.rect.value;
+                final playerW = vc.player.state.width;
+                final playerH = vc.player.state.height;
+                final ready =
+                    widget.videoReady &&
+                    id != null &&
+                    rect != null &&
+                    rect.width > 1.0 &&
+                    rect.height > 1.0 &&
+                    (_hasVideoSize || (playerW > 0 && playerH > 0));
+                if (!ready) {
+                  return const SizedBox.shrink();
+                }
+                return buildDownwardGlow(
+                  ColorFiltered(
+                    colorFilter: _kForceOpaqueAlpha,
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox(
+                        width: rect.width,
+                        height: rect.height,
+                        child: Texture(
+                          textureId: id,
+                          filterQuality: FilterQuality.low,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          }
+
+          return ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ColoredBox(color: widget.surfaceColor),
+                ?coverGlow,
+                ?liveGlow,
+                // C2-continuous 12-stop cosine dissolve directly into
+                // surfaceColor — zero visible seam, luminous YouTube Ambient
+                // glow right behind the floating segmented pill!
+                CustomPaint(
+                  painter: _DownwardAmbientDissolvePainter(
+                    isDark: widget.isDark,
+                    surfaceColor: widget.surfaceColor,
+                    scrollFade: fadeOut,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DownwardAmbientDissolvePainter extends CustomPainter {
+  const _DownwardAmbientDissolvePainter({
+    required this.isDark,
+    required this.surfaceColor,
+    required this.scrollFade,
+  });
+
+  final bool isDark;
+  final Color surfaceColor;
+  final double scrollFade;
+
+  static const _stops = <double>[
+    0.0,
+    0.09,
+    0.18,
+    0.27,
+    0.36,
+    0.45,
+    0.55,
+    0.64,
+    0.73,
+    0.82,
+    0.91,
+    1.0,
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    // Glow strength at y=0 (directly under video): 0.56 in Dark, 0.42 in Light,
+    // tapering smoothly to exact 0.0 (veil alpha = 1.0) at y=height.
+    final peakGlow = (isDark ? 0.56 : 0.42) * (1.0 - scrollFade);
+    final colors = <Color>[
+      for (final s in _stops)
+        surfaceColor.withValues(
+          alpha: (1.0 - peakGlow * math.pow(0.5 * (1.0 + math.cos(math.pi * s)), 1.75))
+              .clamp(0.0, 1.0),
+        ),
+    ];
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset.zero,
+          Offset(0, size.height),
+          colors,
+          _stops,
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DownwardAmbientDissolvePainter oldDelegate) =>
+      oldDelegate.isDark != isDark ||
+      oldDelegate.surfaceColor != surfaceColor ||
+      oldDelegate.scrollFade != scrollFade;
+}

@@ -82,60 +82,74 @@ class _VideoReplyPanelState extends State<VideoReplyPanel>
       );
     }
 
+    final topPad = isIOS && widget.isNested
+        ? MediaQuery.paddingOf(context).top
+        : 0.0;
+    Widget replyScrollView = CustomScrollView(
+      controller: widget.isNested ? null : controller.scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      key: const PageStorageKey(_VideoReplyPanelState),
+      slivers: [
+        if (!isIOS)
+          SliverFloatingHeaderWidget(
+            backgroundColor: colorScheme.surface,
+            child: Padding(
+              padding: const .fromLTRB(12, 2.5, 6, 2.5),
+              child: Obx(() {
+                final sortType = controller.sortType.value;
+                return Row(
+                  mainAxisAlignment: .spaceBetween,
+                  children: [
+                    Text(
+                      sortType.desc,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    TextButton.icon(
+                      style: Style.buttonStyle,
+                      onPressed: controller.queryBySort,
+                      icon: Icon(
+                        Icons.sort,
+                        size: 16,
+                        color: colorScheme.secondary,
+                      ),
+                      label: Text(
+                        sortType.descShort,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colorScheme.secondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          )
+        else
+          SliverToBoxAdapter(
+            child: SizedBox(height: topPad > 0 ? topPad + 4 : 6),
+          ),
+        Obx(() => _buildBody(controller.loadingState.value)),
+        if (isIOS)
+          SliverToBoxAdapter(
+            child: SizedBox(height: 76 + padding.bottom),
+          ),
+      ],
+    );
+    if (topPad > 0) {
+      replyScrollView = LiquidGlassTopEdgeFade(
+        fadeStart: 8.0,
+        fadeEnd: 48.0,
+        child: replyScrollView,
+      );
+    }
+
     return fabAnimWrapper(
       child: refreshIndicator(
         onRefresh: controller.onRefresh,
         isClampingScrollPhysics: widget.isNested,
         child: ScaffoldLayout(
-          body: CustomScrollView(
-            controller: widget.isNested ? null : controller.scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            key: const PageStorageKey(_VideoReplyPanelState),
-            slivers: [
-              if (!isIOS)
-                SliverFloatingHeaderWidget(
-                  backgroundColor: colorScheme.surface,
-                  child: Padding(
-                    padding: const .fromLTRB(12, 2.5, 6, 2.5),
-                    child: Obx(() {
-                      final sortType = controller.sortType.value;
-                      return Row(
-                        mainAxisAlignment: .spaceBetween,
-                        children: [
-                          Text(
-                            sortType.desc,
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                          TextButton.icon(
-                            style: Style.buttonStyle,
-                            onPressed: controller.queryBySort,
-                            icon: Icon(
-                              Icons.sort,
-                              size: 16,
-                              color: colorScheme.secondary,
-                            ),
-                            label: Text(
-                              sortType.descShort,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: colorScheme.secondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }),
-                  ),
-                )
-              else
-                const SliverToBoxAdapter(child: SizedBox(height: 6)),
-              Obx(() => _buildBody(controller.loadingState.value)),
-              if (isIOS)
-                SliverToBoxAdapter(
-                  child: SizedBox(height: 76 + padding.bottom),
-                ),
-            ],
-          ),
+          body: replyScrollView,
           fab: SlideTransition(
             position: fabAnimation,
             child: isIOS

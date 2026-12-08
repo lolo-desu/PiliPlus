@@ -814,12 +814,14 @@ class _NativeIOSGlassTabStripState extends State<NativeIOSGlassTabStrip> {
   bool? _lastIsDark;
   Color? _lastTint;
   int _currentIndex = 0;
+  double _lastSentProgress = -1.0;
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.controller.index;
     widget.controller.addListener(_onControllerChanged);
+    widget.controller.animation?.addListener(_onAnimationChanged);
   }
 
   @override
@@ -827,8 +829,10 @@ class _NativeIOSGlassTabStripState extends State<NativeIOSGlassTabStrip> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_onControllerChanged);
+      oldWidget.controller.animation?.removeListener(_onAnimationChanged);
       _currentIndex = widget.controller.index;
       widget.controller.addListener(_onControllerChanged);
+      widget.controller.animation?.addListener(_onAnimationChanged);
     }
     if (_channel != null &&
         (!listEquals(oldWidget.labels, widget.labels) ||
@@ -851,7 +855,18 @@ class _NativeIOSGlassTabStripState extends State<NativeIOSGlassTabStrip> {
   @override
   void dispose() {
     widget.controller.removeListener(_onControllerChanged);
+    widget.controller.animation?.removeListener(_onAnimationChanged);
     super.dispose();
+  }
+
+  void _onAnimationChanged() {
+    final ch = _channel;
+    final anim = widget.controller.animation;
+    if (ch == null || anim == null || !mounted) return;
+    final val = anim.value;
+    if ((val - _lastSentProgress).abs() < 0.004) return;
+    _lastSentProgress = val;
+    ch.invokeMethod<void>('setProgress', val).catchError((_) {});
   }
 
   void _onControllerChanged() {

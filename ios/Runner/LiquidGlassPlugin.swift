@@ -979,6 +979,42 @@ private final class NativeGlassTabStripView: UIView, UIScrollViewDelegate {
     }
   }
 
+  func setProgress(_ rawProgress: CGFloat) {
+    guard !buttons.isEmpty else { return }
+    let maxIdx = CGFloat(buttons.count - 1)
+    let p = min(max(rawProgress, 0.0), maxIdx)
+    let lo = Int(floor(p))
+    let hi = min(lo + 1, buttons.count - 1)
+    let frac = p - CGFloat(lo)
+
+    let fLo = buttons[lo].convert(buttons[lo].bounds, to: contentHolder)
+    let fHi = buttons[hi].convert(buttons[hi].bounds, to: contentHolder)
+    guard fLo.width > 1, fHi.width > 1 else { return }
+
+    let x = fLo.minX + (fHi.minX - fLo.minX) * frac
+    let w = fLo.width + (fHi.width - fLo.width) * frac
+    let pillH = max(contentHolder.bounds.height - 8.0, 28.0)
+
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    underlineView.frame = CGRect(
+      x: x + 1.0,
+      y: (contentHolder.bounds.height - pillH) / 2.0,
+      width: max(w - 2.0, 36.0),
+      height: pillH
+    )
+    underlineView.layer.cornerRadius = pillH / 2.0
+    CATransaction.commit()
+
+    let nearest = Int(round(p))
+    if nearest != selectedIndex && nearest >= 0 && nearest < buttons.count {
+      selectedIndex = nearest
+      updateButtonStyles()
+      let nearFrame = buttons[nearest].convert(buttons[nearest].bounds, to: contentHolder)
+      scrollView.scrollRectToVisible(nearFrame.insetBy(dx: -24, dy: 0), animated: true)
+    }
+  }
+
   @objc private func handleTap(_ sender: UIButton) {
     let idx = sender.tag
     selectedIndex = idx
@@ -1018,6 +1054,14 @@ private final class NativeGlassTabStripPlatformView: NSObject, FlutterPlatformVi
       if call.method == "update", let params = call.arguments as? [String: Any] {
         DispatchQueue.main.async {
           self?.stripView.apply(params: params)
+        }
+        result(nil)
+      } else if call.method == "setProgress",
+        let num = call.arguments as? NSNumber
+      {
+        let progress = CGFloat(num.doubleValue)
+        DispatchQueue.main.async {
+          self?.stripView.setProgress(progress)
         }
         result(nil)
       } else {

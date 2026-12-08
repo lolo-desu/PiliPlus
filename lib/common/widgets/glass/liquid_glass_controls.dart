@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, lerpDouble;
 
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
@@ -1821,5 +1821,250 @@ class _ForwardInterruptGestureRecognizer extends OneSequenceGestureRecognizer {
     _accepted = false;
     _lastDelta = Offset.zero;
     _velocityTracker = null;
+  }
+}
+
+/// 120fps swipe-synchronized iOS 26 Liquid Glass segmented tab bar bound
+/// directly to [TabController.animation].
+///
+/// Unlike UIKit's discrete `UISegmentedControl` (which only jumps *after* a
+/// horizontal swipe settles), this glass capsule tracks `controller.animation`
+/// continuously every frame so the translucent glass thumb glides 1:1 in sync
+/// with left/right page swipes, while letting live YouTube Ambient Mode glow
+/// and top-fading comments shine softly behind it.
+class LiquidGlassSyncedSegmentedTabBar extends StatelessWidget {
+  const LiquidGlassSyncedSegmentedTabBar({
+    super.key,
+    required this.labels,
+    required this.controller,
+    this.onTap,
+    this.height = 36.0,
+  });
+
+  final List<String> labels;
+  final TabController controller;
+  final ValueChanged<int>? onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = labels.length;
+    if (count == 0) return const SizedBox.shrink();
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isTransitioning = LiquidGlassRouteTransitionScope.isTransitioningOf(
+      context,
+    );
+    final trackRadius = BorderRadius.circular(height / 2);
+    final thumbRadius = BorderRadius.circular((height - 6) / 2);
+
+    // Translucent Liquid Glass palette: lets live ambient video light & softly
+    // dissolving comments shine through the capsule without muddying text.
+    final trackFill = isDark
+        ? Colors.white.withValues(alpha: 0.13)
+        : Colors.white.withValues(alpha: 0.48);
+    final trackBorder = isDark
+        ? Colors.white.withValues(alpha: 0.18)
+        : Colors.white.withValues(alpha: 0.65);
+    final thumbFill = isDark
+        ? Colors.white.withValues(alpha: 0.24)
+        : Colors.white.withValues(alpha: 0.86);
+    final thumbBorder = isDark
+        ? Colors.white.withValues(alpha: 0.28)
+        : Colors.white.withValues(alpha: 0.92);
+    final activeTextColor = isDark ? Colors.white : const Color(0xFF111113);
+    final inactiveTextColor = isDark
+        ? Colors.white.withValues(alpha: 0.70)
+        : const Color(0xFF1C1C1E).withValues(alpha: 0.66);
+
+    final Widget content = LayoutBuilder(
+      builder: (context, constraints) {
+        final totalW = constraints.maxWidth;
+        const inset = 3.0;
+        final innerW = math.max(0.0, totalW - inset * 2);
+        final segW = innerW / count;
+
+        return AnimatedBuilder(
+          animation: controller.animation ?? controller,
+          builder: (context, _) {
+            final animVal =
+                (controller.animation?.value ?? controller.index.toDouble())
+                    .clamp(0.0, (count - 1).toDouble());
+            // Subtle iOS 26 liquid-droplet horizontal stretch while sliding
+            // between segments (peaks mid-way at 0.5, exact 0.0 when settled).
+            final fracPart = animVal - animVal.floorToDouble();
+            final stretch = math.sin(fracPart * math.pi) * 6.0;
+            final thumbW = math.min(innerW, segW + stretch);
+            final thumbLeft =
+                inset +
+                (animVal * segW - stretch * 0.5).clamp(
+                  0.0,
+                  math.max(0.0, innerW - thumbW),
+                );
+
+            return Stack(
+              children: [
+                Positioned(
+                  left: thumbLeft,
+                  top: inset,
+                  width: thumbW,
+                  height: height - inset * 2,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: thumbFill,
+                      borderRadius: thumbRadius,
+                      border: Border.all(color: thumbBorder, width: 0.6),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isDark ? 0.26 : 0.09,
+                          ),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (int i = 0; i < count; i++)
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            NativeIOSGlass.hapticSelection();
+                            if (controller.index != i) {
+                              controller.animateTo(i);
+                            }
+                            onTap?.call(i);
+                          },
+                          child: Center(
+                            child: Builder(
+                              builder: (_) {
+                                final proximity =
+                                    (1.0 - (animVal - i).abs()).clamp(0.0, 1.0);
+                                final textColor = Color.lerp(
+                                  inactiveTextColor,
+                                  activeTextColor,
+                                  proximity,
+                                )!;
+                                return Text(
+                                  labels[i],
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: proximity > 0.5
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: textColor,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    final Widget decorated = DecoratedBox(
+      decoration: BoxDecoration(
+        color: trackFill,
+        borderRadius: trackRadius,
+        border: Border.all(color: trackBorder, width: 0.6),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: content,
+    );
+
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: ClipRRect(
+        borderRadius: trackRadius,
+        child: isTransitioning
+            ? decorated
+            : BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: decorated,
+              ),
+      ),
+    );
+  }
+}
+
+/// Smooth C2-continuous top-edge alpha dissolve (`BlendMode.dstIn`) so
+/// scrolling content glides behind a floating Liquid Glass tab capsule and
+/// softly vanishes instead of hitting a sharp hard-clip edge.
+///
+/// IMPORTANT: Wrap ONLY pure-Flutter `CustomScrollView`s (never `UiKitView`s).
+class LiquidGlassTopEdgeFade extends StatelessWidget {
+  const LiquidGlassTopEdgeFade({
+    super.key,
+    required this.child,
+    this.fadeStart = 10.0,
+    this.fadeEnd = 52.0,
+  });
+
+  final Widget child;
+  final double fadeStart;
+  final double fadeEnd;
+
+  static const _curveSteps = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (Rect bounds) {
+        final h = bounds.height;
+        if (h <= 1.0) {
+          return const LinearGradient(
+            colors: [Colors.white, Colors.white],
+          ).createShader(bounds);
+        }
+        final s0 = (fadeStart / h).clamp(0.0, 0.95);
+        final s1 = (fadeEnd / h).clamp(s0 + 0.001, 1.0);
+        final stops = <double>[0.0];
+        final colors = <Color>[Colors.transparent];
+        if (s0 > 0.0) {
+          stops.add(s0);
+          colors.add(Colors.transparent);
+        }
+        for (int i = 1; i <= _curveSteps; i++) {
+          final u = i / _curveSteps;
+          // C2-continuous raised cosine ramp 0.0 -> 1.0
+          final alpha = 0.5 * (1.0 - math.cos(math.pi * u));
+          stops.add(s0 + (s1 - s0) * u);
+          colors.add(Colors.white.withValues(alpha: alpha));
+        }
+        if (s1 < 1.0) {
+          stops.add(1.0);
+          colors.add(Colors.white);
+        }
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: stops,
+          colors: colors,
+        ).createShader(bounds);
+      },
+      child: child,
+    );
   }
 }
