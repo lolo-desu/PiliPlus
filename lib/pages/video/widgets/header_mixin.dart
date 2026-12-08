@@ -44,7 +44,9 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
       tooltip: '默认值: $def',
       icon: const Icon(Icons.refresh),
       onPressed: onPressed,
-      iconColor: theme.colorScheme.outline,
+      iconColor: NativeIOSGlass.isIOS
+          ? theme.colorScheme.onSurfaceVariant
+          : theme.colorScheme.outline,
       size: 24,
       iconSize: 24,
     );
@@ -78,13 +80,18 @@ mixin HeaderMixin<T extends StatefulWidget> on State<T> {
 
         const EdgeInsets sliderPadding = .symmetric(vertical: 16);
 
+        final isDark = theme.brightness == Brightness.dark;
         final sliderTheme = SliderThemeData(
           trackHeight: 10,
           padding: const .symmetric(horizontal: 6),
           trackShape: const MSliderTrackShape(),
           thumbColor: theme.colorScheme.primary,
           activeTrackColor: theme.colorScheme.primary,
-          inactiveTrackColor: theme.colorScheme.onInverseSurface,
+          inactiveTrackColor: NativeIOSGlass.isIOS
+              ? (isDark
+                    ? Colors.white.withValues(alpha: 0.24)
+                    : Colors.black.withValues(alpha: 0.16))
+              : theme.colorScheme.onInverseSurface,
           thumbShape: const LiquidGlassSliderThumbShape(enabledThumbRadius: 8.0),
         );
 

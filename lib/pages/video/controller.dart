@@ -5,6 +5,7 @@ import 'dart:math' show min;
 import 'dart:ui';
 
 import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/common/widgets/pair.dart';
 import 'package:PiliPlus/common/widgets/progress_bar/segment_progress_bar.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -1577,11 +1578,14 @@ class VideoDetailController extends GetxController
     );
     showDialog(
       context: Get.context!,
-      builder: (context) => AlertDialog(
-        constraints: Style.dialogFixedConstraints,
-        title: const Text('播放地址'),
-        content: Column(
-          spacing: 20,
+      builder: (context) {
+        final isIOSLandscape =
+            NativeIOSGlass.isIOS && !MediaQuery.isPortraitOf(context);
+        final dialogTheme = isIOSLandscape
+            ? ThemeUtils.darkTheme
+            : Theme.of(context);
+        final fields = Column(
+          spacing: 18,
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1596,19 +1600,82 @@ class VideoDetailController extends GetxController
               onChanged: (value) => audioUrl = value,
             ),
           ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Get.back();
-              this.videoUrl = videoUrl;
-              this.audioUrl = audioUrl;
-              playerInit();
-            },
-            child: const Text('确定'),
-          ),
-        ],
-      ),
+        );
+        if (NativeIOSGlass.isIOS) {
+          return Theme(
+            data: dialogTheme,
+            child: Dialog(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              child: LiquidGlassModalContainer(
+                borderRadius: const BorderRadius.all(Radius.circular(26)),
+                constraints: const BoxConstraints(minWidth: 280, maxWidth: 420),
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 14),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '播放地址',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: dialogTheme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      fields,
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: Get.back,
+                            child: Text(
+                              '取消',
+                              style: TextStyle(
+                                color: dialogTheme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          FilledButton.tonal(
+                            onPressed: () {
+                              Get.back();
+                              this.videoUrl = videoUrl;
+                              this.audioUrl = audioUrl;
+                              playerInit();
+                            },
+                            child: const Text('确定'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+        return AlertDialog(
+          constraints: Style.dialogFixedConstraints,
+          title: const Text('播放地址'),
+          content: fields,
+          actions: [
+            TextButton(
+              onPressed: () {
+                Get.back();
+                this.videoUrl = videoUrl;
+                this.audioUrl = audioUrl;
+                playerInit();
+              },
+              child: const Text('确定'),
+            ),
+          ],
+        );
+      },
     );
   }
 

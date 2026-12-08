@@ -529,16 +529,20 @@ Future<void> showVolumeDialog(
   required double value,
   required ValueChanged<double> onChanged,
 }) async {
+  final parentTheme = Theme.of(context);
   final res = await showDialog<double>(
     context: context,
-    builder: (context) => SliderDialog(
-      title: title,
-      min: kMinVolume,
-      max: kMaxVolume,
-      divisions: 40,
-      precise: 0,
-      value: value,
-      suffix: '%',
+    builder: (context) => Theme(
+      data: parentTheme,
+      child: SliderDialog(
+        title: title,
+        min: kMinVolume,
+        max: kMaxVolume,
+        divisions: 40,
+        precise: 0,
+        value: value,
+        suffix: '%',
+      ),
     ),
   );
   if (res != null) {

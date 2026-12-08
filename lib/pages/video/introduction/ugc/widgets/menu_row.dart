@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,10 +19,35 @@ class ActionRowLineItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.of(context);
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isIOS = NativeIOSGlass.isIOS;
+    final Color? fillColor = isIOS
+        ? (selectStatus
+              ? colorScheme.primary.withValues(alpha: isDark ? 0.30 : 0.16)
+              : (isDark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : Colors.black.withValues(alpha: 0.06)))
+        : (selectStatus ? colorScheme.secondaryContainer : null);
+    final Color borderColor = isIOS
+        ? (selectStatus
+              ? colorScheme.primary.withValues(alpha: isDark ? 0.55 : 0.36)
+              : (isDark
+                    ? Colors.white.withValues(alpha: 0.24)
+                    : Colors.black.withValues(alpha: 0.12)))
+        : (selectStatus ? Colors.transparent : colorScheme.secondaryContainer);
+    final Color fgColor = isIOS
+        ? (selectStatus
+              ? (isDark ? Colors.white : colorScheme.primary)
+              : colorScheme.onSurface)
+        : (selectStatus
+              ? colorScheme.onSecondaryContainer
+              : colorScheme.outline);
+
     return Material(
-      color: selectStatus ? colorScheme.secondaryContainer : null,
-      type: selectStatus ? MaterialType.canvas : MaterialType.transparency,
+      color: fillColor,
+      type: fillColor != null ? MaterialType.canvas : MaterialType.transparency,
       borderRadius: const BorderRadius.all(Radius.circular(30)),
       child: InkWell(
         borderRadius: const BorderRadius.all(Radius.circular(30)),
@@ -34,9 +60,8 @@ class ActionRowLineItem extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: const BorderRadius.all(Radius.circular(30)),
             border: Border.all(
-              color: selectStatus
-                  ? Colors.transparent
-                  : colorScheme.secondaryContainer,
+              color: borderColor,
+              width: isIOS ? 0.6 : 1.0,
             ),
           ),
           child: Row(
@@ -46,9 +71,7 @@ class ActionRowLineItem extends StatelessWidget {
                 Icon(
                   iconData,
                   size: 13,
-                  color: selectStatus
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.outline,
+                  color: fgColor,
                 )
               else
                 ?icon,
@@ -56,9 +79,8 @@ class ActionRowLineItem extends StatelessWidget {
                 text!,
                 style: TextStyle(
                   fontSize: 13,
-                  color: selectStatus
-                      ? colorScheme.onSecondaryContainer
-                      : colorScheme.outline,
+                  fontWeight: selectStatus && isIOS ? FontWeight.w600 : null,
+                  color: fgColor,
                 ),
               ),
             ],

@@ -302,6 +302,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   /// 未开启自动播放时触发播放
   Future<void>? handlePlay() {
+    if (NativeIOSGlass.isIOS) {
+      NativeIOSGlass.hapticImpact('light');
+    }
     if (!videoDetailController.isFileSource) {
       if (videoDetailController.isQuerying) {
         if (kDebugMode) debugPrint('handlePlay: querying');
@@ -1305,82 +1308,163 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             left: 0,
             right: 0,
             height: kToolbarHeight,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  children: [
-                    NativeIOSGlassButton(
-                      symbol: 'chevron.left',
-                      size: 36,
-                      symbolSize: 16,
-                      style: NativeIOSButtonStyle.clear,
-                      foregroundColor: Colors.white,
-                      onPressed: Get.back,
-                      fallback: SizedBox(
-                        width: 42,
-                        height: 34,
-                        child: IconButton(
-                          tooltip: '返回',
-                          icon: const Icon(
-                            FontAwesomeIcons.arrowLeft,
-                            size: 15,
-                            color: Colors.white,
-                            shadows: [
-                              Shadow(
-                                blurRadius: 1.5,
-                                color: Colors.black,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  if (NativeIOSGlass.isIOS)
+                    Builder(
+                      builder: (context) {
+                        final transitioning =
+                            LiquidGlassRouteTransitionScope.isTransitioningOf(
+                              context,
+                            );
+                        final reduce = LiquidGlassTheme.shouldReduceTransparency(
+                          context,
+                        );
+                        final buttons = Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: IconButton(
+                                  tooltip: '返回',
+                                  padding: EdgeInsets.zero,
+                                  icon: const Icon(
+                                    Icons.chevron_left_rounded,
+                                    size: 22,
+                                    color: Colors.white,
+                                  ),
+                                  onPressed: () {
+                                    NativeIOSGlass.hapticSelection();
+                                    Get.back();
+                                  },
+                                ),
+                              ),
+                              SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: IconButton(
+                                  tooltip: '返回主页',
+                                  padding: EdgeInsets.zero,
+                                  icon: const Icon(
+                                    Icons.home_rounded,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                  onPressed: () {
+                                    NativeIOSGlass.hapticSelection();
+                                    videoDetailController.plPlayerController
+                                        .onCloseAll();
+                                  },
+                                ),
                               ),
                             ],
                           ),
-                          onPressed: Get.back,
+                        );
+                        if (transitioning || reduce) {
+                          return DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: reduce
+                                  ? const Color(0xD81C1C1E)
+                                  : const Color(0x5A141418),
+                              borderRadius: const BorderRadius.all(
+                                Radius.circular(999),
+                              ),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.22),
+                                width: 0.5,
+                              ),
+                            ),
+                            child: buttons,
+                          );
+                        }
+                        return Stack(
+                          fit: StackFit.passthrough,
+                          clipBehavior: Clip.none,
+                          children: [
+                            const Positioned(
+                              left: -8,
+                              right: -8,
+                              top: -6,
+                              bottom: -10,
+                              child: NativeIOSGlassBackdrop(
+                                variant: LiquidGlassVariant.clear,
+                                isDark: true,
+                                isCapsule: true,
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(999),
+                                ),
+                                reduceTransparency: false,
+                                interactive: true,
+                                tintColor: Color(0x30000000),
+                                bleedHorizontal: 8,
+                                bleedTop: 6,
+                                bleedBottom: 10,
+                              ),
+                            ),
+                            buttons,
+                          ],
+                        );
+                      },
+                    )
+                  else ...[
+                    SizedBox(
+                      width: 42,
+                      height: 34,
+                      child: IconButton(
+                        tooltip: '返回',
+                        icon: const Icon(
+                          FontAwesomeIcons.arrowLeft,
+                          size: 15,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(blurRadius: 1.5, color: Colors.black),
+                          ],
                         ),
+                        onPressed: Get.back,
                       ),
                     ),
                     const SizedBox(width: 8),
-                    NativeIOSGlassButton(
-                      symbol: 'house.fill',
-                      size: 36,
-                      symbolSize: 15,
-                      style: NativeIOSButtonStyle.clear,
-                      foregroundColor: Colors.white,
-                      onPressed:
-                          videoDetailController.plPlayerController.onCloseAll,
-                      fallback: SizedBox(
-                        width: 42,
-                        height: 34,
-                        child: IconButton(
-                          tooltip: '返回主页',
-                          icon: const Icon(
-                            FontAwesomeIcons.house,
-                            size: 15,
-                            color: Colors.white,
-                            shadows: [
-                              Shadow(
-                                blurRadius: 1.5,
-                                color: Colors.black,
-                              ),
-                            ],
-                          ),
-                          onPressed: videoDetailController
-                              .plPlayerController
-                              .onCloseAll,
+                    SizedBox(
+                      width: 42,
+                      height: 34,
+                      child: IconButton(
+                        tooltip: '返回主页',
+                        icon: const Icon(
+                          FontAwesomeIcons.house,
+                          size: 15,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(blurRadius: 1.5, color: Colors.black),
+                          ],
                         ),
+                        onPressed: videoDetailController
+                            .plPlayerController
+                            .onCloseAll,
                       ),
                     ),
-                    const Spacer(),
-                    _moreBtn(
-                      Colors.white,
-                      shadows: const [
-                        Shadow(
-                          blurRadius: 1.5,
-                          color: Colors.black,
-                        ),
-                      ],
-                    ),
                   ],
-                ),
+                  const Spacer(),
+                  _moreBtn(
+                    Colors.white,
+                    shadows: const [
+                      Shadow(
+                        blurRadius: 1.5,
+                        color: Colors.black,
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
+          ),
           Positioned(
             right: 12,
             top: height - 70,

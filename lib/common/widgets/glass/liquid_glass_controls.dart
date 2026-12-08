@@ -18,6 +18,7 @@ import 'package:flutter/gestures.dart'
         PointerMoveEvent,
         PointerUpEvent,
         VelocityTracker;
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:get/get.dart' show GetPageRoute;
 import 'package:material_ui/material_ui.dart';
 
@@ -627,29 +628,36 @@ abstract final class LiquidGlassZoomOrigin {
   static Rect? consumeRect() => consume()?.cardRect;
 }
 
-/// Frame-capped linear simulation for route transitions.
+/// Apple iOS 26 `UIViewController.Transition.zoom` physical critically-damped
+/// spring simulation with Frame-0 stall protection.
 ///
-/// Guarantees that:
-/// 1. Frame 0 ALWAYS starts at `virtualTime = 0.0` (so cold route build /
-///    Impeller shader warmup latency NEVER eats the opening zoom animation).
-/// 2. Individual frame stalls are capped to [maxStepSec] (36ms), so even under
-///    heavy background load or software simulator recording, every card-to-page
-///    open & page-to-card close renders 14+ smoothly continuous frames instead
-///    of jumping straight from 0 -> 1 in a single frame.
-/// 3. On normal 60/120Hz iPhones (`dt <= 16.6ms < 36ms`), runs at exact
-///    wall-clock duration with zero slow-down.
-class _FrameCappedSimulation extends Simulation {
-  _FrameCappedSimulation({
-    required this.start,
-    required this.end,
-    required this.durationSec,
-  });
+/// Unlike a sluggish Cubic bezier, a physical damped spring launches with
+/// immediate explosive acceleration on Frame 1, glides fluidly through the
+/// mid-flight morph, and settles asymptotically with zero hard stop.
+/// Frame 0 always starts at `virtualTime = 0.0` and single cold-frame stalls
+/// are capped to `32ms` so route mount / shader warmup never skips launch frames,
+/// while 60/120Hz ProMotion frames run at exact real-time physics.
+class _IOSZoomSpringSimulation extends Simulation {
+  _IOSZoomSpringSimulation({
+    required double start,
+    required double end,
+    required SpringDescription spring,
+    double velocity = 0.0,
+    this.maxDurationSec = 0.64,
+  }) : _end = end,
+       _inner = SpringSimulation(
+         spring,
+         start,
+         end,
+         velocity,
+         tolerance: const Tolerance(distance: 0.0012, velocity: 0.008),
+       );
 
-  static const double _maxStepSec = 0.062;
+  static const double _maxStepSec = 0.032;
 
-  final double start;
-  final double end;
-  final double durationSec;
+  final double _end;
+  final double maxDurationSec;
+  final SpringSimulation _inner;
 
   double? _lastRealTime;
   double _virtualTime = 0.0;
@@ -670,28 +678,42 @@ class _FrameCappedSimulation extends Simulation {
   @override
   double x(double time) {
     _advance(time);
-    final raw = (durationSec <= 0 ? 1.0 : _virtualTime / durationSec)
-        .clamp(0.0, 1.0);
-    return start + (end - start) * raw;
+    if (_virtualTime >= maxDurationSec || _inner.isDone(_virtualTime)) {
+      return _end;
+    }
+    return _inner.x(_virtualTime).clamp(0.0, 1.0);
   }
 
   @override
   double dx(double time) {
     if (isDone(time)) return 0.0;
-    return (end - start) / math.max(0.01, durationSec);
+    return _inner.dx(_virtualTime);
   }
 
   @override
   bool isDone(double time) {
     _advance(time);
-    return _virtualTime >= durationSec;
+    return _virtualTime >= maxDurationSec || _inner.isDone(_virtualTime);
   }
 }
 
-/// Weighty, unmistakable Apple iOS 26 Fluid Zoom timing curves (smooth visible
-/// glide across the entire 560ms open and 480ms close, never rushed).
-const Curve _kIOSZoomOpenCurve = Cubic(0.20, 0.88, 0.28, 1.0);
-const Curve _kIOSZoomCloseCurve = Cubic(0.22, 0.86, 0.30, 1.0);
+/// Authentic Apple iOS 26 critically-damped fluid zoom springs
+/// (matching iOS `UIViewController.Transition.zoom` response & zero overshoot).
+final SpringDescription _kIOSZoomOpenSpring =
+    SpringDescription.withDurationAndBounce(
+      duration: const Duration(milliseconds: 410),
+      bounce: 0.0,
+    );
+final SpringDescription _kIOSZoomCloseSpring =
+    SpringDescription.withDurationAndBounce(
+      duration: const Duration(milliseconds: 350),
+      bounce: 0.0,
+    );
+final SpringDescription _kIOSZoomSnapBackSpring =
+    SpringDescription.withDurationAndBounce(
+      duration: const Duration(milliseconds: 320),
+      bounce: 0.0,
+    );
 
 /// Apple iOS 26 App Store / MiniBili-style matched-Rect bidirectional zoom
 /// route extending [GetPageRoute] with PlatformView-safe card <-> page morph
@@ -735,25 +757,24 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   bool get opaque => false;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 500);
+  Duration get transitionDuration => const Duration(milliseconds: 440);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 440);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 380);
 
   @override
   Simulation? createSimulation({required bool forward}) {
     if (forward) {
       final start = (controller?.value ?? 0.0).clamp(0.0, 1.0);
-      return _FrameCappedSimulation(
+      return _IOSZoomSpringSimulation(
         start: start,
         end: 1.0,
-        durationSec: transitionDuration.inMilliseconds / 1000.0,
+        spring: _kIOSZoomOpenSpring,
+        maxDurationSec: 0.62,
       );
     } else {
       _refreshLiveOriginRect();
       final start = (controller?.value ?? 1.0).clamp(0.0, 1.0);
-      final reverseSec = reverseTransitionDuration.inMilliseconds / 1000.0;
-      double durationSec = reverseSec;
       if (!_interactiveDismissing) {
         if (start >= 0.999) {
           _interruptBaseRect = null;
@@ -767,13 +788,13 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           _interruptBaseRadius = _lastVisualRadius;
           _releaseProgress = math.max(start, 0.05);
           _releaseOffset = Offset.zero;
-          durationSec = math.max(0.20, reverseSec * start.clamp(0.35, 1.0));
         }
       }
-      return _FrameCappedSimulation(
+      return _IOSZoomSpringSimulation(
         start: start,
         end: 0.0,
-        durationSec: durationSec,
+        spring: _kIOSZoomCloseSpring,
+        maxDurationSec: 0.54,
       );
     }
   }
@@ -973,10 +994,13 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
       stopUserGesture();
       ctrl.addListener(syncBack);
       ctrl
-          .animateTo(
-            1.0,
-            duration: const Duration(milliseconds: 340),
-            curve: _kIOSZoomOpenCurve,
+          .animateWith(
+            _IOSZoomSpringSimulation(
+              start: startVal,
+              end: 1.0,
+              spring: _kIOSZoomSnapBackSpring,
+              maxDurationSec: 0.48,
+            ),
           )
           .whenComplete(() {
             ctrl.removeListener(syncBack);
@@ -1030,9 +1054,14 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     final topBarHeight = isPortraitScreen ? screenPadding.top : 0.0;
     final hasCardShell = hasValidOrigin;
 
-    final scopedChild = LiquidGlassRouteTransitionScope(
-      isTransitioning: _isTransitioning,
-      child: child,
+    // Isolate the live VideoDetailPageV inside a RepaintBoundary so per-frame
+    // GPU scale/clip during the 120Hz spring zoom NEVER forces full-subtree
+    // repaints of the destination page.
+    final scopedChild = RepaintBoundary(
+      child: LiquidGlassRouteTransitionScope(
+        isTransitioning: _isTransitioning,
+        child: child,
+      ),
     );
 
     return AnimatedBuilder(
@@ -1089,14 +1118,13 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
             shadowWeight = (shrink * 2.5).clamp(0.0, 1.0);
           }
         } else if (animation.status == AnimationStatus.reverse) {
-          // 2) Reverse pop:
+          // 2) Reverse pop (already driven directly by _IOSZoomSpringSimulation):
           //    - WITH valid on-screen source card: fly seamlessly back into the
           //      EMPTY card slot, morphing into the exact rounded VideoCard.
           //    - WITHOUT return source (Apple iOS 26 design): shrink smoothly
           //      down to infinitesimal (1x1pt) and fade out cleanly!
           final denom = _releaseProgress > 0.05 ? _releaseProgress : 1.0;
-          final u = (raw / denom).clamp(0.0, 1.0);
-          final t = 1.0 - _kIOSZoomCloseCurve.transform(1.0 - u);
+          final t = (raw / denom).clamp(0.0, 1.0);
 
           final Rect startRect;
           final double startRadius;
@@ -1148,16 +1176,17 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           cardOverlayOpacity = 0.0;
           shadowWeight = 0.0;
         } else {
-          // 4) Forward open — exact VideoCard lifts out of its empty slot and
-          //    morphs continuously into the live-loading VideoDetailPage (or
-          //    expands cleanly from center when opened without a source card).
-          final t = _kIOSZoomOpenCurve.transform(raw);
+          // 4) Forward open (driven directly by _IOSZoomSpringSimulation):
+          //    exact VideoCard lifts out of its empty slot with Apple iOS
+          //    physical spring velocity and morphs continuously into the
+          //    live-loading VideoDetailPage.
+          final t = raw;
           rect = Rect.lerp(origin, screenRect, t)!;
           radius = lerpDouble(cardRadius, 0.0, t)!;
           scrimAlpha = 0.48 * t;
           yShiftFactor = hasValidOrigin ? (1.0 - t) : 0.0;
           cardOverlayOpacity = hasCardShell
-              ? (1.0 - (t / 0.42)).clamp(0.0, 1.0)
+              ? (1.0 - (t / 0.36)).clamp(0.0, 1.0)
               : 0.0;
           shadowWeight = math.sin(t * math.pi).clamp(0.0, 1.0);
           if (!hasValidOrigin) {
@@ -1284,29 +1313,50 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
               ),
               Positioned.fromRect(
                 rect: rect,
-                child: Opacity(
-                  opacity: routeOpacity,
-                  child: isSettled || shadowWeight <= 0.005
-                      ? clippedBody
-                      : DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.all(
-                              Radius.circular(radius),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: 0.28 * shadowWeight,
+                child: routeOpacity < 0.999
+                    ? Opacity(
+                        opacity: routeOpacity,
+                        child: isSettled || shadowWeight <= 0.005
+                            ? clippedBody
+                            : DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(radius),
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.26 * shadowWeight,
+                                      ),
+                                      blurRadius: 24,
+                                      spreadRadius: -4,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
                                 ),
-                                blurRadius: 24 * shadowWeight,
-                                spreadRadius: -4 * shadowWeight,
-                                offset: Offset(0, 8 * shadowWeight),
+                                child: clippedBody,
                               ),
-                            ],
-                          ),
-                          child: clippedBody,
-                        ),
-                ),
+                      )
+                    : (isSettled || shadowWeight <= 0.005
+                          ? clippedBody
+                          : DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(radius),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: 0.26 * shadowWeight,
+                                    ),
+                                    blurRadius: 24,
+                                    spreadRadius: -4,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: clippedBody,
+                            )),
               ),
             ],
           ),

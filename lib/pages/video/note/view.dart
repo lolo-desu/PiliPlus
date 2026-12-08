@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/widgets/flutter/refresh_indicator.dart';
+import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/mini_scaffold.dart';
@@ -58,6 +59,9 @@ class _NoteListPageState extends State<NoteListPage>
   @override
   Widget buildPage() {
     return Material(
+      type: NativeIOSGlass.isIOS
+          ? MaterialType.transparency
+          : MaterialType.canvas,
       child: MiniScaffold(
         body: Column(
           children: [

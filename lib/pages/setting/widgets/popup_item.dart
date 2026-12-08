@@ -1,4 +1,5 @@
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass/glass.dart';
 import 'package:PiliPlus/models/common/enum_with_label.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:material_ui/material_ui.dart' hide ListTile;
@@ -51,6 +52,125 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
   final _key = PlatformUtils.isDesktop ? null : GlobalKey();
 
   void _showButtonMenu(TapUpDetails details, T value) {
+    if (NativeIOSGlass.isIOS) {
+      final parentTheme = Theme.of(context);
+      final entries = widget.itemBuilder(context);
+      final popupItems = entries.whereType<PopupMenuItem<T>>().toList();
+      if (popupItems.isNotEmpty) {
+        NativeIOSGlass.hapticSelection();
+        showDialog<T>(
+          context: context,
+          builder: (dialogContext) {
+            final isDark = parentTheme.brightness == Brightness.dark;
+            final colorScheme = parentTheme.colorScheme;
+            return Theme(
+              data: parentTheme,
+              child: Dialog(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                child: LiquidGlassModalContainer(
+                  borderRadius: const BorderRadius.all(Radius.circular(24)),
+                  constraints: const BoxConstraints(
+                    minWidth: 250,
+                    maxWidth: 340,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                            child: DefaultTextStyle.merge(
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: colorScheme.onSurface,
+                              ),
+                              child: widget.title,
+                            ),
+                          ),
+                          for (final item in popupItems)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 1.5),
+                              child: Material(
+                                color: item.value == value
+                                    ? colorScheme.primary.withValues(
+                                        alpha: isDark ? 0.24 : 0.14,
+                                      )
+                                    : Colors.transparent,
+                                shape: const RoundedSuperellipseBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(14),
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: item.enabled
+                                      ? () {
+                                          NativeIOSGlass.hapticSelection();
+                                          Navigator.of(dialogContext)
+                                              .pop(item.value);
+                                        }
+                                      : null,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 11,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: DefaultTextStyle.merge(
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              fontWeight: item.value == value
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w400,
+                                              color: item.value == value
+                                                  ? colorScheme.primary
+                                                  : colorScheme.onSurface,
+                                            ),
+                                            child:
+                                                item.child ??
+                                                const SizedBox.shrink(),
+                                          ),
+                                        ),
+                                        if (item.value == value)
+                                          Icon(
+                                            Icons.check_rounded,
+                                            size: 19,
+                                            color: colorScheme.primary,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ).then<void>((newValue) {
+          if (!mounted) return;
+          if (newValue == null || newValue == value) return;
+          widget.onSelected(newValue, _refresh);
+        });
+        return;
+      }
+    }
+
     final thisOffset = details.globalPosition - details.localPosition;
     final double dx;
     if (PlatformUtils.isDesktop) {
@@ -91,7 +211,9 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
       descStr,
       style: (widget.descStyle ?? theme.textTheme.labelMedium!).copyWith(
         color: widget.enabled
-            ? theme.colorScheme.secondary
+            ? (NativeIOSGlass.isIOS
+                  ? theme.colorScheme.onSurfaceVariant
+                  : theme.colorScheme.secondary)
             : theme.disabledColor,
       ),
     );
@@ -102,7 +224,7 @@ class _PopupListTileState<T> extends State<PopupListTile<T>> {
           Icons.unfold_more_rounded,
           size: 18,
           color: widget.enabled
-              ? theme.colorScheme.outline.withValues(alpha: 0.8)
+              ? theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.85)
               : theme.disabledColor,
         );
       case DescPosType.title:

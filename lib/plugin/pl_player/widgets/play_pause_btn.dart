@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
@@ -29,15 +30,29 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
     controller = AnimationController(
       vsync: this,
       value: player.state.playing ? 1 : 0,
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 180),
     );
     subscription = player.stream.playing.listen((playing) {
+      if (!mounted) return;
       if (playing) {
         controller.forward();
       } else {
         controller.reverse();
       }
     });
+  }
+
+  void _handleTap() {
+    NativeIOSGlass.hapticSelection();
+    // Optimistically animate on Frame 0 instead of waiting ~100-200ms for
+    // mpv's async playing stream roundtrip (stream listener still reconciles).
+    final willPlay = !player.state.playing;
+    if (willPlay) {
+      controller.forward();
+    } else {
+      controller.reverse();
+    }
+    widget.plPlayerController.onDoubleTapCenter();
   }
 
   @override
@@ -54,7 +69,7 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
       height: 34,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.plPlayerController.onDoubleTapCenter,
+        onTap: _handleTap,
         child: Center(
           child: AnimatedIcon(
             semanticLabel: player.state.playing ? '暂停' : '播放',

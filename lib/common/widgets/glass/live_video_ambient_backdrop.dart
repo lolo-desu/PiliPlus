@@ -2,6 +2,7 @@ import 'dart:async' show StreamSubscription;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:cached_network_image_ce/cached_network_image.dart';
@@ -132,11 +133,20 @@ class _LiveVideoAmbientBackdropState extends State<LiveVideoAmbientBackdrop> {
       return ColoredBox(color: widget.surfaceColor);
     }
 
-    final vc = _boundVideoController;
-    final coverProvider = _coverProvider();
     final baseColor = widget.isDark
         ? const Color(0xFF0A0A0C)
         : const Color(0xFFF2F2F7);
+
+    // Skip expensive full-width GPU Gaussian ImageFiltered pass while the
+    // card-to-page zoom spring is scaling every frame (avoids 120Hz Impeller
+    // blur target reallocation jank). Seamless live reflection mounts the
+    // instant the spring settles!
+    if (LiquidGlassRouteTransitionScope.isTransitioningOf(context)) {
+      return ColoredBox(color: baseColor);
+    }
+
+    final vc = _boundVideoController;
+    final coverProvider = _coverProvider();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -416,6 +426,12 @@ class _LiveVideoAmbientSpillState extends State<LiveVideoAmbientSpill> {
     final fadeOut = widget.scrollRatio.clamp(0.0, 1.0);
     if (fadeOut >= 0.99) {
       return const SizedBox.shrink();
+    }
+
+    // Skip expensive full-width sigma=34 GPU Gaussian blur while the route is
+    // zooming/scaling (eliminates per-frame Impeller render-target churn).
+    if (LiquidGlassRouteTransitionScope.isTransitioningOf(context)) {
+      return ColoredBox(color: widget.surfaceColor);
     }
 
     final vc = _boundVideoController;

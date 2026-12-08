@@ -753,7 +753,12 @@ class LiquidGlassModalContainer extends StatelessWidget {
         const bleedH = 10.0;
         const bleedT = 8.0;
         const bleedB = 12.0;
-        final Color? tint = isDark ? const Color(0x28101014) : null;
+        // Calibrated translucent veil over native Apple iOS 26 UIGlassEffect:
+        // preserves genuine optical refraction & specular rim while keeping
+        // menus, subtitles, and sliders legible over both bright and dark video.
+        final Color tint = isDark
+            ? const Color(0x52101016)
+            : const Color(0x3CF4F4F8);
         final reducedFill = isDark
             ? const Color(0xF51C1C1E)
             : const Color(0xF5F2F2F7);
@@ -806,17 +811,17 @@ class LiquidGlassModalContainer extends StatelessWidget {
       // artifacts under Opacity/Scale transitions).
       final fill = reduce
           ? (isDark ? const Color(0xF51C1C1E) : const Color(0xF5F2F2F7))
-          : (isDark ? const Color(0xB818181D) : const Color(0xC8F6F6FA));
+          : (isDark ? const Color(0xA614141A) : const Color(0xB8F6F6FA));
       final rim = isDark
-          ? Colors.white.withValues(alpha: 0.20)
-          : Colors.white.withValues(alpha: 0.85);
+          ? Colors.white.withValues(alpha: 0.22)
+          : Colors.white.withValues(alpha: 0.88);
       Widget inner = ColoredBox(
         color: fill,
         child: padding != null ? Padding(padding: padding!, child: body) : body,
       );
       if (enableBlur && !reduce) {
         inner = BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
           child: inner,
         );
       }

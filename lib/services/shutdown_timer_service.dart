@@ -3,6 +3,7 @@
 import 'dart:async' show Timer;
 
 import 'package:PiliPlus/models/common/enum_with_label.dart';
+import 'package:PiliPlus/common/widgets/glass/native_ios_glass.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/device_utils.dart';
@@ -248,15 +249,9 @@ class ShutdownTimerService {
     final child = ShutdownPanel(
       builder: (context, countdown, onCountdown, setState) {
         final theme = Theme.of(context);
-        return Padding(
-          padding: const .all(12),
-          child: Material(
-            clipBehavior: .hardEdge,
-            color: theme.colorScheme.surface,
-            borderRadius: const .all(.circular(12)),
-            child: ListView(
-              padding: const .symmetric(vertical: 14),
-              children: [
+        final listView = ListView(
+          padding: const .symmetric(vertical: 14),
+          children: [
                 Stack(
                   alignment: .center,
                   clipBehavior: .none,
@@ -346,7 +341,17 @@ class ShutdownTimerService {
                   ),
                 ),
               ],
-            ),
+            );
+        if (NativeIOSGlass.isIOS) {
+          return listView;
+        }
+        return Padding(
+          padding: const .all(12),
+          child: Material(
+            clipBehavior: .hardEdge,
+            color: theme.colorScheme.surface,
+            borderRadius: const .all(.circular(12)),
+            child: listView,
           ),
         );
       },

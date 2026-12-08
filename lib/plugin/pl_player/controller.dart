@@ -1219,11 +1219,17 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
   }
 
+  Timer? _audioDeactivateTimer;
+  bool _audioSessionActive = false;
+
   /// 播放视频
   Future<void> play({bool repeat = false, bool hideControls = true}) async {
     if (_playerCount == 0) return;
+    _audioDeactivateTimer?.cancel();
+    _audioDeactivateTimer = null;
     // 播放时自动隐藏控制条
     if (hideControls) controls = false;
+    playerStatus = .playing;
     // repeat为true，将从头播放
     if (repeat) {
       await seekTo(Duration.zero);
@@ -1231,19 +1237,28 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
     await _videoPlayerController?.play();
 
-    audioSessionHandler?.setActive(true);
-
-    playerStatus = .playing;
+    if (!_audioSessionActive) {
+      _audioSessionActive = true;
+      audioSessionHandler?.setActive(true);
+    }
   }
 
   /// 暂停播放
   Future<void> pause({bool notify = true, bool isInterrupt = false}) async {
-    await _videoPlayerController?.pause();
     playerStatus = .paused;
+    await _videoPlayerController?.pause();
 
-    // 主动暂停时让出音频焦点
+    // 主动暂停时延迟让出音频焦点，避免快速暂停/播放切换时反复触发
+    // iOS AVAudioSession 硬件路由重建导致点击卡顿
     if (!isInterrupt) {
-      audioSessionHandler?.setActive(false);
+      _audioDeactivateTimer?.cancel();
+      _audioDeactivateTimer = Timer(const Duration(milliseconds: 1800), () {
+        _audioDeactivateTimer = null;
+        if (!playerStatus.isPlaying && _audioSessionActive) {
+          _audioSessionActive = false;
+          audioSessionHandler?.setActive(false);
+        }
+      });
     }
   }
 
