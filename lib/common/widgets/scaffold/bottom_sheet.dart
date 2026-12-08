@@ -115,33 +115,32 @@ class _MiniBottomSheetState extends BottomSheetState<BottomSheet_> {
           : effectiveRadius;
 
       if (NativeIOSGlass.isIOS) {
-        // 100% opaque Apple iOS 26 sheet surface (ZERO UIGlassEffect halo,
-        // ZERO transparent BackdropFilter bleed-through from behind the sheet).
+        // Elevated Apple iOS 26 sheet surface (#FFFFFF Light / #1C1C1E Dark)
+        // using standard ClipRRect (avoids Impeller ClipRSuperellipse narrow
+        // horizontal strip corruption in nested scroll sheets) and clean 6pt
+        // top clearance with zero clipped upward shadow so the rounded top
+        // corners never pinch against the collapsed toolbar's straight edge.
         final sheetFill = glass.isDark
-            ? const Color(0xFF141416)
-            : const Color(0xFFF2F2F7);
+            ? const Color(0xFF1C1C1E)
+            : Colors.white;
         final sheetRim = glass.isDark
-            ? Colors.white.withValues(alpha: 0.14)
-            : Colors.black.withValues(alpha: 0.06);
-        content = DecoratedBox(
-          decoration: ShapeDecoration(
-            shape: RoundedSuperellipseBorder(
-              borderRadius: sheetRadius,
-              side: BorderSide(color: sheetRim, width: 0.5),
-            ),
-            shadows: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: glass.isDark ? 0.42 : 0.14),
-                blurRadius: 24,
-                offset: const Offset(0, -6),
-                spreadRadius: -4,
-              ),
-            ],
-          ),
-          child: ClipRSuperellipse(
-            borderRadius: sheetRadius,
-            child: ColoredBox(
+            ? Colors.white.withValues(alpha: 0.12)
+            : Colors.black.withValues(alpha: 0.08);
+        const iosSheetRadius = BorderRadius.vertical(top: Radius.circular(24));
+        content = Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
               color: sheetFill,
+              borderRadius: iosSheetRadius,
+              border: Border(
+                top: BorderSide(color: sheetRim, width: 0.5),
+                left: BorderSide(color: sheetRim, width: 0.5),
+                right: BorderSide(color: sheetRim, width: 0.5),
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: iosSheetRadius,
               child: content,
             ),
           ),

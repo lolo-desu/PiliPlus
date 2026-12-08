@@ -995,6 +995,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
         final double scrimAlpha;
         final double yShiftFactor;
         final double cardOverlayOpacity;
+        final double shadowWeight;
 
         if (_interactiveDismissing) {
           // 1) Interactive 2D drag — crisp rounded playing sheet following finger
@@ -1022,6 +1023,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
             scrimAlpha = 0.48 * raw;
             yShiftFactor = 0.0;
             cardOverlayOpacity = 0.0;
+            shadowWeight = raw.clamp(0.0, 1.0);
           } else {
             final shrink = (1.0 - raw).clamp(0.0, 1.0);
             final dragScale = (1.0 - shrink * 0.44).clamp(0.62, 1.0);
@@ -1034,6 +1036,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
             scrimAlpha = 0.48 * raw;
             yShiftFactor = 0.0;
             cardOverlayOpacity = 0.0;
+            shadowWeight = (shrink * 2.5).clamp(0.0, 1.0);
           }
         } else if (animation.status == AnimationStatus.reverse) {
           // 2) Reverse pop — continuously flies from finger-release frame right
@@ -1066,6 +1069,9 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           cardOverlayOpacity = hasCardShell
               ? ((0.68 - t) / 0.50).clamp(0.0, 1.0)
               : 0.0;
+          // Fade drop shadow smoothly to exact 0.0 BEFORE landing in the flat
+          // Home card slot so there is ZERO shadow pop on route completion!
+          shadowWeight = Curves.easeInCubic.transform(t);
         } else if (raw >= 0.999) {
           // 3) Settled at full screen — zero clip, zero transform, native glass live
           _interruptBaseRect = null;
@@ -1075,6 +1081,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           scrimAlpha = 0.48;
           yShiftFactor = 0.0;
           cardOverlayOpacity = 0.0;
+          shadowWeight = 0.0;
         } else {
           // 4) Forward open — exact VideoCard lifts out of its empty slot and
           //    morphs continuously into the live-loading VideoDetailPage!
@@ -1086,6 +1093,8 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           cardOverlayOpacity = hasCardShell
               ? (1.0 - (t / 0.42)).clamp(0.0, 1.0)
               : 0.0;
+          // Swell gently off the flat card and dissolve to 0.0 at full screen.
+          shadowWeight = math.sin(t * math.pi).clamp(0.0, 1.0);
         }
 
         _lastVisualRect = rect;
@@ -1206,7 +1215,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
               ),
               Positioned.fromRect(
                 rect: rect,
-                child: isSettled
+                child: isSettled || shadowWeight <= 0.005
                     ? clippedBody
                     : DecoratedBox(
                         decoration: BoxDecoration(
@@ -1215,10 +1224,12 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.34),
-                              blurRadius: 28,
-                              spreadRadius: -4,
-                              offset: const Offset(0, 10),
+                              color: Colors.black.withValues(
+                                alpha: 0.28 * shadowWeight,
+                              ),
+                              blurRadius: 24 * shadowWeight,
+                              spreadRadius: -4 * shadowWeight,
+                              offset: Offset(0, 8 * shadowWeight),
                             ),
                           ],
                         ),

@@ -150,7 +150,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
     final isDark = theme.brightness == Brightness.dark;
     final sheetBg = isGlassSheet
-        ? (isDark ? const Color(0xFF141416) : const Color(0xFFF2F2F7))
+        ? (isDark ? const Color(0xFF1C1C1E) : Colors.white)
         : theme.canvasColor;
     return SimpleColoredBox(
       color: sheetBg,
@@ -174,17 +174,46 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                                 children: [
                                   Align(
                                     alignment: Alignment.centerLeft,
-                                    child: NativeIOSGlassButton(
-                                      symbol: '',
-                                      title: '关闭',
-                                      width: 64,
-                                      size: 34,
-                                      style: NativeIOSButtonStyle.glass,
-                                      foregroundColor: colorScheme.primary,
-                                      onPressed: Get.back,
-                                      fallback: TextButton(
-                                        onPressed: Get.back,
-                                        child: const Text('关闭'),
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {
+                                        NativeIOSGlass.hapticSelection();
+                                        Get.back();
+                                      },
+                                      child: Container(
+                                        width: 60,
+                                        height: 32,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? Colors.white.withValues(
+                                                  alpha: 0.10,
+                                                )
+                                              : Colors.black.withValues(
+                                                  alpha: 0.06,
+                                                ),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                          border: Border.all(
+                                            color: isDark
+                                                ? Colors.white.withValues(
+                                                    alpha: 0.12,
+                                                  )
+                                                : Colors.black.withValues(
+                                                    alpha: 0.06,
+                                                  ),
+                                            width: 0.5,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '关闭',
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: colorScheme.primary,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -287,12 +316,12 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: ClipRSuperellipse(
-            borderRadius: const BorderRadius.all(Radius.circular(18)),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.all(Radius.circular(16)),
             child: ColoredBox(
               color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.62),
+                  ? const Color(0xFF2C2C2E)
+                  : const Color(0xFFF2F2F7),
               child: replyItem,
             ),
           ),
@@ -317,9 +346,7 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
     final isDark = theme.brightness == Brightness.dark;
     if (isGlassSheet) {
-      final headerBg = isDark
-          ? const Color(0xFF141416)
-          : const Color(0xFFF2F2F7);
+      final headerBg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
       final subtleFill = isDark
           ? Colors.white.withValues(alpha: 0.08)
           : Colors.black.withValues(alpha: 0.055);

@@ -691,35 +691,84 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   child: Row(
                     mainAxisSize: .min,
                     children: [
-                      const SizedBox(width: 6),
-                      SizedBox(
-                        width: 40,
-                        height: 36,
-                        child: IconButton(
-                          tooltip: '返回',
-                          icon: Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            size: 18,
-                            color: colorScheme.onSurface,
-                          ),
+                      SizedBox(width: NativeIOSGlass.isIOS ? 10 : 6),
+                      if (NativeIOSGlass.isIOS) ...[
+                        NativeIOSGlassButton(
+                          symbol: 'chevron.left',
+                          size: 36,
+                          symbolSize: 16,
+                          style: NativeIOSButtonStyle.glass,
+                          foregroundColor: colorScheme.onSurface,
                           onPressed: Get.back,
-                        ),
-                      ),
-                      SizedBox(
-                        width: 40,
-                        height: 36,
-                        child: IconButton(
-                          tooltip: '返回主页',
-                          icon: Icon(
-                            Icons.home_outlined,
-                            size: 20,
-                            color: colorScheme.onSurface,
+                          fallback: SizedBox(
+                            width: 40,
+                            height: 36,
+                            child: IconButton(
+                              tooltip: '返回',
+                              icon: Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 18,
+                                color: colorScheme.onSurface,
+                              ),
+                              onPressed: Get.back,
+                            ),
                           ),
-                          onPressed: videoDetailController
-                              .plPlayerController
-                              .onCloseAll,
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        NativeIOSGlassButton(
+                          symbol: 'house.fill',
+                          size: 36,
+                          symbolSize: 15,
+                          style: NativeIOSButtonStyle.glass,
+                          foregroundColor: colorScheme.onSurface,
+                          onPressed:
+                              videoDetailController.plPlayerController.onCloseAll,
+                          fallback: SizedBox(
+                            width: 40,
+                            height: 36,
+                            child: IconButton(
+                              tooltip: '返回主页',
+                              icon: Icon(
+                                Icons.home_outlined,
+                                size: 20,
+                                color: colorScheme.onSurface,
+                              ),
+                              onPressed: videoDetailController
+                                  .plPlayerController
+                                  .onCloseAll,
+                            ),
+                          ),
+                        ),
+                      ] else ...[
+                        SizedBox(
+                          width: 40,
+                          height: 36,
+                          child: IconButton(
+                            tooltip: '返回',
+                            icon: Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              size: 18,
+                              color: colorScheme.onSurface,
+                            ),
+                            onPressed: Get.back,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 40,
+                          height: 36,
+                          child: IconButton(
+                            tooltip: '返回主页',
+                            icon: Icon(
+                              Icons.home_outlined,
+                              size: 20,
+                              color: colorScheme.onSurface,
+                            ),
+                            onPressed: videoDetailController
+                                .plPlayerController
+                                .onCloseAll,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -727,9 +776,41 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 Align(
                   alignment: .centerRight,
                   child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
+                    padding: EdgeInsets.only(right: NativeIOSGlass.isIOS ? 10 : 6),
                     child: videoDetailController.playedTime == null
                         ? _moreBtn(colorScheme.onSurface)
+                        : NativeIOSGlass.isIOS
+                        ? NativeIOSGlassButton(
+                            symbol: 'ellipsis',
+                            size: 36,
+                            symbolSize: 16,
+                            style: NativeIOSButtonStyle.glass,
+                            foregroundColor: colorScheme.onSurface,
+                            onPressed: () =>
+                                (videoDetailController
+                                            .headerCtrKey
+                                            .currentState
+                                        as HeaderControlState?)
+                                    ?.showSettingSheet(),
+                            fallback: SizedBox(
+                              width: 40,
+                              height: 36,
+                              child: IconButton(
+                                tooltip: "更多设置",
+                                onPressed: () =>
+                                    (videoDetailController
+                                                .headerCtrKey
+                                                .currentState
+                                            as HeaderControlState?)
+                                        ?.showSettingSheet(),
+                                icon: Icon(
+                                  Icons.more_horiz_rounded,
+                                  size: 22,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          )
                         : SizedBox(
                             width: 40,
                             height: 36,

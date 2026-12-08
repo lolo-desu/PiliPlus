@@ -30,8 +30,32 @@ class MiniScaffold extends StatefulWidget {
 class MiniScaffoldState extends State<MiniScaffold>
     with TickerProviderStateMixin {
   PersistentBottomSheetController? _currentBottomSheet;
+  final ValueNotifier<bool> _bodyTransitioning = ValueNotifier<bool>(false);
+  bool _outerTransitioning = false;
 
   bool get hasBottomSheet => _currentBottomSheet != null;
+
+  void _syncBodyScope() {
+    final active = _outerTransitioning || _currentBottomSheet != null;
+    if (_bodyTransitioning.value != active) {
+      _bodyTransitioning.value = active;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _outerTransitioning = LiquidGlassRouteTransitionScope.isTransitioningOf(
+      context,
+    );
+    _syncBodyScope();
+  }
+
+  @override
+  void dispose() {
+    _bodyTransitioning.dispose();
+    super.dispose();
+  }
 
   void _closeCurrentBottomSheet() {
     if (_currentBottomSheet != null) {
@@ -111,6 +135,7 @@ class MiniScaffoldState extends State<MiniScaffold>
       onDismissed: () {
         if (bottomSheet == _currentBottomSheet?.widget) {
           _currentBottomSheet = null;
+          _syncBodyScope();
           if (mounted) {
             setState(() {});
           }
@@ -170,6 +195,7 @@ class MiniScaffoldState extends State<MiniScaffold>
         borderRadius: borderRadius,
         shouldDisposeAnimationController: transitionAnimationController == null,
       );
+      _syncBodyScope();
     });
     return _currentBottomSheet!;
   }
@@ -177,7 +203,10 @@ class MiniScaffoldState extends State<MiniScaffold>
   @override
   Widget build(BuildContext context) {
     return BottomSheetLayout(
-      body: widget.body,
+      body: LiquidGlassRouteTransitionScope(
+        isTransitioning: _bodyTransitioning,
+        child: widget.body,
+      ),
       bottomSheet: _currentBottomSheet?.widget,
     );
   }
