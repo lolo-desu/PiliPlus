@@ -604,7 +604,7 @@ class _FrameCappedSimulation extends Simulation {
     required this.durationSec,
   });
 
-  static const double _maxStepSec = 0.036;
+  static const double _maxStepSec = 0.062;
 
   final double start;
   final double end;
@@ -692,10 +692,10 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   bool get opaque => false;
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 560);
+  Duration get transitionDuration => const Duration(milliseconds: 500);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 480);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 440);
 
   @override
   Simulation? createSimulation({required bool forward}) {
@@ -742,7 +742,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     if (_isTransitioning.value != transitioning) {
       _isTransitioning.value = transitioning;
     }
-    if (!_heavyChildMounted.value && val >= 0.96) {
+    if (!_heavyChildMounted.value && val >= 0.90) {
       _heavyChildMounted.value = true;
     }
     final key = _originData?.cardKey;
@@ -1315,10 +1315,11 @@ class _VideoPageMorphSkeleton extends StatelessWidget {
               ),
             ),
           ),
-          // Video title smoothly visible right below the cover
+          // Video title + subtle loading skeleton matching VideoDetailPageV so
+          // mounting the real page has zero visual jump or empty black void
           if (origin.title?.isNotEmpty == true)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
               child: Text(
                 origin.title!,
                 maxLines: 2,
@@ -1332,6 +1333,86 @@ class _VideoPageMorphSkeleton extends StatelessWidget {
                 ),
               ),
             ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: trackColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        width: 110,
+                        height: 14,
+                        decoration: BoxDecoration(
+                          color: trackColor,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        width: 64,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: trackColor,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  for (int i = 0; i < 2; i++) ...[
+                    Row(
+                      children: [
+                        Container(
+                          width: 124,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            color: trackColor,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                height: 14,
+                                decoration: BoxDecoration(
+                                  color: trackColor,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                width: 130,
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: trackColor,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
