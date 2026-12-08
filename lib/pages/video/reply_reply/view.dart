@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:PiliPlus/common/skeleton/video_reply.dart';
 import 'package:PiliPlus/common/sliver_single_child_delegate.dart';
 import 'package:PiliPlus/common/style.dart';
@@ -148,7 +150,6 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
   Widget buildPage() {
     Widget child() => enableSlide ? slideList() : buildList();
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
-    final isDark = theme.brightness == Brightness.dark;
     final sheetBg = isGlassSheet ? Colors.transparent : theme.canvasColor;
     return SimpleColoredBox(
       color: sheetBg,
@@ -159,71 +160,19 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
                 children: [
                   if (isGlassSheet)
                     SizedBox(
-                      height: 64,
+                      height: 48,
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                         child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const LiquidGlassDragHandle(),
-                            const SizedBox(height: 8),
-                            Expanded(
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () {
-                                        NativeIOSGlass.hapticSelection();
-                                        Get.back();
-                                      },
-                                      child: Container(
-                                        width: 60,
-                                        height: 32,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: isDark
-                                              ? Colors.white.withValues(
-                                                  alpha: 0.10,
-                                                )
-                                              : Colors.black.withValues(
-                                                  alpha: 0.06,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                          border: Border.all(
-                                            color: isDark
-                                                ? Colors.white.withValues(
-                                                    alpha: 0.12,
-                                                  )
-                                                : Colors.black.withValues(
-                                                    alpha: 0.06,
-                                                  ),
-                                            width: 0.5,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          '关闭',
-                                          style: TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: colorScheme.primary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    isDialogue ? '对话列表' : '评论详情',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: colorScheme.onSurface,
-                                    ),
-                                  ),
-                                ],
+                            Text(
+                              isDialogue ? '对话列表' : '评论详情',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: colorScheme.onSurface,
                               ),
                             ),
                           ],
@@ -353,166 +302,200 @@ class _VideoReplyReplyPanelState extends State<VideoReplyReplyPanel>
     final isGlassSheet = widget.isVideoDetail && NativeIOSGlass.isIOS;
     final isDark = theme.brightness == Brightness.dark;
     if (isGlassSheet) {
-      final headerBg = isDark
-          ? const Color(0xE01A1A1F)
-          : const Color(0xEBFFFFFF);
+      final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
       final subtleFill = isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : Colors.black.withValues(alpha: 0.055);
-      final hairline = isDark
-          ? Colors.white.withValues(alpha: 0.08)
+          ? Colors.white.withValues(alpha: 0.10)
           : Colors.black.withValues(alpha: 0.06);
-      return SliverPinnedHeader(
-        backgroundColor: headerBg,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: hairline, width: 0.5)),
+      final chipBorder = isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : Colors.black.withValues(alpha: 0.07);
+      final topRim = isDark
+          ? Colors.white.withValues(alpha: 0.12)
+          : Colors.white.withValues(alpha: 0.80);
+      final bottomRim = isDark
+          ? Colors.white.withValues(alpha: 0.09)
+          : Colors.black.withValues(alpha: 0.07);
+      Widget bar = DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: reduce
+              ? null
+              : LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: isDark
+                      ? const [Color(0xAD222229), Color(0x9C18181E)]
+                      : const [Color(0xC2FFFFFF), Color(0xB0F4F4F8)],
+                ),
+          color: reduce
+              ? (isDark ? const Color(0xF51C1C1E) : const Color(0xF5F2F2F7))
+              : null,
+          border: Border(
+            top: BorderSide(color: topRim, width: 0.5),
+            bottom: BorderSide(color: bottomRim, width: 0.5),
           ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
-            child: Row(
-              spacing: 8,
-              children: [
-                Obx(() {
-                  final count = controller.count.value;
-                  return count != -1
-                      ? Text(
-                          '相关回复共${NumUtils.numFormat(count)}条',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                        )
-                      : const SizedBox.shrink();
-                }),
-                Obx(() {
-                  final _ = controller.replyTree.value;
-                  final active = controller.showReplyTree;
-                  final loadingTree =
-                      controller.inFetchReply && controller.progress.value < 1.0;
-                  return GestureDetector(
-                    onTap: () {
-                      NativeIOSGlass.hapticSelection();
-                      if (controller.replyTree.rawValue != null) {
-                        controller
-                          ..showReplyTree = !controller.showReplyTree
-                          ..replyTree.refresh();
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 7, 12, 7),
+          child: Row(
+            spacing: 8,
+            children: [
+              Obx(() {
+                final count = controller.count.value;
+                return count != -1
+                    ? Text(
+                        '相关回复共${NumUtils.numFormat(count)}条',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      )
+                    : const SizedBox.shrink();
+              }),
+              Obx(() {
+                final _ = controller.replyTree.value;
+                final active = controller.showReplyTree;
+                final loadingTree =
+                    controller.inFetchReply && controller.progress.value < 1.0;
+                return GestureDetector(
+                  onTap: () {
+                    NativeIOSGlass.hapticSelection();
+                    if (controller.replyTree.rawValue != null) {
+                      controller
+                        ..showReplyTree = !controller.showReplyTree
+                        ..replyTree.refresh();
+                      return;
+                    }
+
+                    if (controller.isEnd && controller.foldCard == null) {
+                      controller.buildTree();
+                    } else if (controller.inFetchReply) {
+                      SmartDialog.showToast('正在拉取评论，请稍后');
+                    } else {
+                      if (controller.foldCard != null) {
+                        controller.nextReplyRound();
                         return;
                       }
-
-                      if (controller.isEnd && controller.foldCard == null) {
-                        controller.buildTree();
-                      } else if (controller.inFetchReply) {
-                        SmartDialog.showToast('正在拉取评论，请稍后');
-                      } else {
-                        if (controller.foldCard != null) {
+                      final count = controller.count.rawValue;
+                      if (count != -1) {
+                        final total = (count / 20).ceil();
+                        final remain = total - (controller.page - 1);
+                        if (remain < 5) {
                           controller.nextReplyRound();
                           return;
                         }
-                        final count = controller.count.rawValue;
-                        if (count != -1) {
-                          final total = (count / 20).ceil();
-                          final remain = total - (controller.page - 1);
-                          if (remain < 5) {
-                            controller.nextReplyRound();
-                            return;
-                          }
-                        }
-                        showConfirmDialog(
-                          context: context,
-                          title: const Text('是否加载全部评论以显示线程化评论？'),
-                          content: const Text('这将消耗一定流量\n且可能导致IP或账号风控'),
-                          onConfirm: controller.nextReplyRound,
-                        );
                       }
-                    },
-                    child: Container(
-                      height: 28,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: active
-                            ? colorScheme.primary.withValues(
-                                alpha: isDark ? 0.24 : 0.14,
-                              )
-                            : subtleFill,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 4,
-                        children: [
-                          if (loadingTree)
-                            CupertinoActivityIndicator(
-                              radius: 6.5,
-                              color: colorScheme.primary,
-                            )
-                          else
-                            Icon(
-                              Icons.account_tree_outlined,
-                              size: 14,
-                              color: active
-                                  ? colorScheme.primary
-                                  : colorScheme.onSurfaceVariant,
-                            ),
-                          Text(
-                            '分层',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: active
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color: active
-                                  ? colorScheme.primary
-                                  : colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () {
-                    NativeIOSGlass.hapticSelection();
-                    controller.queryBySort();
+                      showConfirmDialog(
+                        context: context,
+                        title: const Text('是否加载全部评论以显示线程化评论？'),
+                        content: const Text('这将消耗一定流量\n且可能导致IP或账号风控'),
+                        onConfirm: controller.nextReplyRound,
+                      );
+                    }
                   },
                   child: Container(
                     height: 28,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
-                      color: subtleFill,
+                      color: active
+                          ? colorScheme.primary.withValues(
+                              alpha: isDark ? 0.24 : 0.14,
+                            )
+                          : subtleFill,
                       borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: active
+                            ? colorScheme.primary.withValues(
+                                alpha: isDark ? 0.36 : 0.24,
+                              )
+                            : chipBorder,
+                        width: 0.5,
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: 4,
                       children: [
-                        Icon(
-                          Icons.swap_vert_rounded,
-                          size: 14,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                        Obx(
-                          () => Text(
-                            controller.sortType.value.label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: colorScheme.onSurface,
-                            ),
+                        if (loadingTree)
+                          CupertinoActivityIndicator(
+                            radius: 6.5,
+                            color: colorScheme.primary,
+                          )
+                        else
+                          Icon(
+                            Icons.account_tree_outlined,
+                            size: 14,
+                            color: active
+                                ? colorScheme.primary
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                        Text(
+                          '分层',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: active
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: active
+                                ? colorScheme.primary
+                                : colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
                   ),
+                );
+              }),
+              const Spacer(),
+              GestureDetector(
+                onTap: () {
+                  NativeIOSGlass.hapticSelection();
+                  controller.queryBySort();
+                },
+                child: Container(
+                  height: 28,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: subtleFill,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: chipBorder, width: 0.5),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      Icon(
+                        Icons.swap_vert_rounded,
+                        size: 14,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                      Obx(
+                        () => Text(
+                          controller.sortType.value.label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       );
+      if (!reduce) {
+        bar = ClipRect(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+            child: bar,
+          ),
+        );
+      }
+      return SliverPinnedHeader(child: bar);
     }
     return SliverPinnedHeader(
       backgroundColor: colorScheme.surface,
