@@ -31,6 +31,7 @@ import 'package:PiliPlus/utils/id_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/reply_scheme_helper.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:PiliPlus/utils/url_utils.dart';
 import 'package:PiliPlus/utils/utils.dart';
 import 'package:collection/collection.dart';
@@ -472,14 +473,23 @@ abstract final class PageUtils {
     final effectiveChild = child is Theme ? child.child : child;
     return Get.key.currentState!.push(
       PublishRoute(
-        barrierColor: const Color(0x58000000),
+        barrierColor: NativeIOSGlass.isIOS
+            ? const Color(0x36000000)
+            : const Color(0x58000000),
         pageBuilder: (context, animation, secondaryAnimation) {
           final isPortrait = MediaQuery.isPortraitOf(context);
           final extraPadding = isPortrait
               ? (padding?.call() ?? EdgeInsets.zero)
               : EdgeInsets.zero;
+          // In landscape fullscreen cinema mode on iOS, always present
+          // in-player popup menus in sleek dark Liquid Glass (matching Apple
+          // AVPlayer & Control Center) so bright white cards never wash out
+          // over dark video frames.
+          final sheetTheme = NativeIOSGlass.isIOS && !isPortrait
+              ? ThemeUtils.darkTheme
+              : effectiveTheme;
           return Theme(
-            data: effectiveTheme,
+            data: sheetTheme,
             child: SafeArea(
               child: CustomFractionallySizedBox(
                 maxWidth: maxWidth,
@@ -492,6 +502,7 @@ abstract final class PageUtils {
                     variant: LiquidGlassVariant.regular,
                     borderRadius: const BorderRadius.all(Radius.circular(26)),
                     showDragHandle: isPortrait,
+                    useNativeGlass: true,
                     child: Material(
                       type: MaterialType.transparency,
                       child: effectiveChild,

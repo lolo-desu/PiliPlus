@@ -707,6 +707,7 @@ class LiquidGlassModalContainer extends StatelessWidget {
     this.margin,
     this.constraints,
     this.enableBlur = true,
+    this.useNativeGlass = false,
   });
 
   final Widget child;
@@ -717,6 +718,15 @@ class LiquidGlassModalContainer extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final BoxConstraints? constraints;
   final bool enableBlur;
+
+  /// Opt-in genuine Apple iOS 26 `UIVisualEffectView(effect: UIGlassEffect)`
+  /// backdrop. Use ONLY inside routes whose transition does NOT wrap this
+  /// container in `Opacity` / `FadeTransition` / `Transform.scale` / Flutter
+  /// `ClipRRect` (e.g. `PublishRoute` with pure `SlideTransition` in
+  /// `PageUtils.showVideoBottomSheet`), so live `media_kit` video frames blur
+  /// and refract instantaneously at 120fps from Frame 0 with zero black-block
+  /// artifacts.
+  final bool useNativeGlass;
 
   @override
   Widget build(BuildContext context) {
@@ -735,12 +745,68 @@ class LiquidGlassModalContainer extends StatelessWidget {
     if (NativeIOSGlass.isIOS) {
       final isDark = Theme.of(context).brightness == Brightness.dark;
       final reduce = LiquidGlassTheme.shouldReduceTransparency(context);
-      // True frosted translucent Apple Control Center Liquid Glass for
-      // in-player popup sheets & modal cards (zero UIGlassEffect edge halo,
-      // crisp specular rim, translucent frosted blur over playing video!).
+      if (useNativeGlass) {
+        // Genuine Apple iOS 26 UIGlassEffect (UIVisualEffectView) sitting
+        // behind Flutter content with ZERO Flutter ClipRRect wrapping the
+        // UiKitView (CoreAnimation applies continuous cornerConfiguration
+        // directly) and unclipped shadow bleed matching the 10pt card margin.
+        const bleedH = 10.0;
+        const bleedT = 8.0;
+        const bleedB = 12.0;
+        final Color? tint = isDark ? const Color(0x28101014) : null;
+        final reducedFill = isDark
+            ? const Color(0xF51C1C1E)
+            : const Color(0xF5F2F2F7);
+        final Widget innerBody = ClipRRect(
+          borderRadius: borderRadius,
+          child: padding != null
+              ? Padding(padding: padding!, child: body)
+              : body,
+        );
+        Widget container = Stack(
+          fit: StackFit.passthrough,
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: -bleedH,
+              right: -bleedH,
+              top: -bleedT,
+              bottom: -bleedB,
+              child: NativeIOSGlassBackdrop(
+                variant: variant,
+                isDark: isDark,
+                isCapsule: false,
+                borderRadius: borderRadius,
+                reduceTransparency: reduce || !enableBlur,
+                interactive: false,
+                tintColor: tint,
+                reducedFillColor: reducedFill,
+                bleedHorizontal: bleedH,
+                bleedTop: bleedT,
+                bleedBottom: bleedB,
+              ),
+            ),
+            innerBody,
+          ],
+        );
+        if (constraints != null) {
+          container = ConstrainedBox(
+            constraints: constraints!,
+            child: container,
+          );
+        }
+        if (margin != null) {
+          container = Padding(padding: margin!, child: container);
+        }
+        return container;
+      }
+
+      // Safe frosted Flutter fallback for FadeTransition / ScaleTransition
+      // dialogs, toasts, and popup menus (avoids UIGlassEffect black-block
+      // artifacts under Opacity/Scale transitions).
       final fill = reduce
           ? (isDark ? const Color(0xF51C1C1E) : const Color(0xF5F2F2F7))
-          : (isDark ? const Color(0xB818181D) : const Color(0xCCF6F6FA));
+          : (isDark ? const Color(0xB818181D) : const Color(0xC8F6F6FA));
       final rim = isDark
           ? Colors.white.withValues(alpha: 0.20)
           : Colors.white.withValues(alpha: 0.85);
