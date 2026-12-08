@@ -70,11 +70,12 @@ def main() -> int:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+        time.sleep(2.0)
         subprocess.run(
             ["xcrun", "simctl", "ui", udid, "appearance", mode],
             check=True,
         )
-        time.sleep(1.0)
+        time.sleep(2.0)
 
         log_proc = subprocess.Popen(
             [

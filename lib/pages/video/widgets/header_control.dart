@@ -1704,28 +1704,6 @@ class HeaderControlState extends State<HeaderControl>
       }
     }
 
-    // On iOS portrait, the dedicated MiniBili ambient glass nav bar sits
-    // cleanly above the video (with Back, Danmaku toggle, and native UIMenu
-    // for all player settings / PiP / Cast / Audio), so keep the portrait
-    // video canvas 100% uncluttered. Wrap in Obx so fullscreen toggles update
-    // immediately without stale in-player buttons.
-    if (NativeIOSGlass.isIOS && isPortrait) {
-      return Obx(() {
-        if (!plPlayerController.isFullScreen.value) {
-          return const SizedBox.shrink();
-        }
-        return _buildHeaderContent(
-          context,
-          title: title,
-          btnStyle: btnStyle,
-          btnWidth: btnWidth,
-          btnHeight: btnHeight,
-          isFSOrPip: isFSOrPip,
-          showFSActionItem: showFSActionItem,
-        );
-      });
-    }
-
     return _buildHeaderContent(
       context,
       title: title,

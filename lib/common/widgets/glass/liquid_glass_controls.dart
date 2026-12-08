@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
+import 'dart:ui' show ImageFilter, TileMode, lerpDouble;
 
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_surface.dart';
 import 'package:PiliPlus/common/widgets/glass/liquid_glass_theme.dart';
@@ -14,7 +14,6 @@ import 'package:flutter/gestures.dart'
         PointerMoveEvent,
         PointerUpEvent,
         VelocityTracker;
-import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:get/get.dart' show GetPageRoute;
 import 'package:material_ui/material_ui.dart';
 
@@ -459,19 +458,37 @@ Future<void> showLiquidGlassContextMenu({
 class LiquidGlassZoomOriginData {
   const LiquidGlassZoomOriginData({
     required this.cardRect,
+    this.cardRectResolver,
     this.coverUrl,
     this.coverImageProvider,
     this.title,
+    this.ownerName,
+    this.coverAspectRatio = 16.0 / 10.0,
     this.cardRadius = 16.0,
     this.cardKey,
   });
 
   final Rect cardRect;
+  final Rect? Function()? cardRectResolver;
   final String? coverUrl;
   final ImageProvider? coverImageProvider;
   final String? title;
+  final String? ownerName;
+  final double coverAspectRatio;
   final double cardRadius;
   final Object? cardKey;
+
+  Rect resolveLiveRect() {
+    final live = cardRectResolver?.call();
+    if (live != null &&
+        live.left.isFinite &&
+        live.top.isFinite &&
+        live.width > 20 &&
+        live.height > 20) {
+      return live;
+    }
+    return cardRect;
+  }
 }
 
 /// Captures the screen-space [Rect] and metadata of the tapped video card so
@@ -493,6 +510,8 @@ abstract final class LiquidGlassZoomOrigin {
     String? coverUrl,
     ImageProvider? coverImageProvider,
     String? title,
+    String? ownerName,
+    double coverAspectRatio = 16.0 / 10.0,
     double cardRadius = 16.0,
     Object? cardKey,
   }) {
@@ -502,11 +521,25 @@ abstract final class LiquidGlassZoomOrigin {
     if (!topLeft.dx.isFinite || !topLeft.dy.isFinite) return null;
     final rect = topLeft & renderObj.size;
     if (rect.width <= 4 || rect.height <= 4) return null;
+
+    Rect? resolveLive() {
+      if (!context.mounted) return null;
+      final ro = context.findRenderObject();
+      if (ro is! RenderBox || !ro.hasSize || !ro.attached) return null;
+      final tl = ro.localToGlobal(Offset.zero);
+      if (!tl.dx.isFinite || !tl.dy.isFinite) return null;
+      final r = tl & ro.size;
+      return (r.width > 20 && r.height > 20) ? r : null;
+    }
+
     final data = LiquidGlassZoomOriginData(
       cardRect: rect,
+      cardRectResolver: resolveLive,
       coverUrl: coverUrl,
       coverImageProvider: coverImageProvider,
       title: title,
+      ownerName: ownerName,
+      coverAspectRatio: coverAspectRatio,
       cardRadius: cardRadius,
       cardKey: cardKey,
     );
@@ -520,6 +553,8 @@ abstract final class LiquidGlassZoomOrigin {
     String? coverUrl,
     ImageProvider? coverImageProvider,
     String? title,
+    String? ownerName,
+    double coverAspectRatio = 16.0 / 10.0,
     double cardRadius = 16.0,
     Object? cardKey,
   }) {
@@ -528,6 +563,8 @@ abstract final class LiquidGlassZoomOrigin {
       coverUrl: coverUrl,
       coverImageProvider: coverImageProvider,
       title: title,
+      ownerName: ownerName,
+      coverAspectRatio: coverAspectRatio,
       cardRadius: cardRadius,
       cardKey: cardKey,
     );
@@ -549,49 +586,75 @@ abstract final class LiquidGlassZoomOrigin {
   static Rect? consumeRect() => consume()?.cardRect;
 }
 
-/// Authentic critically-damped Apple UIKit `UISpringTimingParameters` curve
-/// (mass: 1.0, stiffness: 210, damping: 29 — weighty ~500ms glide matching
-/// iOS 18/26 `UIViewController.Transition.zoom`, never twitchy or rushed).
-class _IOSSpringCurve extends Curve {
-  _IOSSpringCurve({double stiffness = 210.0, double damping = 29.0})
-    : _sim = SpringSimulation(
-        SpringDescription(mass: 1.0, stiffness: stiffness, damping: damping),
-        0.0,
-        1.0,
-        0.0,
-      );
+/// Frame-capped linear simulation for route transitions.
+///
+/// Guarantees that:
+/// 1. Frame 0 ALWAYS starts at `virtualTime = 0.0` (so cold route build /
+///    Impeller shader warmup latency NEVER eats the opening zoom animation).
+/// 2. Individual frame stalls are capped to [maxStepSec] (36ms), so even under
+///    heavy background load or software simulator recording, every card-to-page
+///    open & page-to-card close renders 14+ smoothly continuous frames instead
+///    of jumping straight from 0 -> 1 in a single frame.
+/// 3. On normal 60/120Hz iPhones (`dt <= 16.6ms < 36ms`), runs at exact
+///    wall-clock duration with zero slow-down.
+class _FrameCappedSimulation extends Simulation {
+  _FrameCappedSimulation({
+    required this.start,
+    required this.end,
+    required this.durationSec,
+  });
 
-  final SpringSimulation _sim;
+  static const double _maxStepSec = 0.036;
+
+  final double start;
+  final double end;
+  final double durationSec;
+
+  double? _lastRealTime;
+  double _virtualTime = 0.0;
+
+  void _advance(double realTime) {
+    if (_lastRealTime == null) {
+      _lastRealTime = realTime;
+      _virtualTime = 0.0;
+      return;
+    }
+    final dt = realTime - _lastRealTime!;
+    if (dt > 0) {
+      _virtualTime += dt.clamp(0.0, _maxStepSec);
+      _lastRealTime = realTime;
+    }
+  }
 
   @override
-  double transformInternal(double t) {
-    if (t <= 0.0) return 0.0;
-    if (t >= 1.0) return 1.0;
-    return _sim.x(t * 0.56).clamp(0.0, 1.0);
+  double x(double time) {
+    _advance(time);
+    final raw = (durationSec <= 0 ? 1.0 : _virtualTime / durationSec)
+        .clamp(0.0, 1.0);
+    return start + (end - start) * raw;
+  }
+
+  @override
+  double dx(double time) {
+    if (isDone(time)) return 0.0;
+    return (end - start) / math.max(0.01, durationSec);
+  }
+
+  @override
+  bool isDone(double time) {
+    _advance(time);
+    return _virtualTime >= durationSec;
   }
 }
 
-final Curve _kIOSZoomOpenCurve = _IOSSpringCurve(stiffness: 185.0, damping: 27.5);
-final Curve _kIOSZoomCloseCurve = _IOSSpringCurve(stiffness: 220.0, damping: 29.5);
+/// Weighty, unmistakable Apple iOS 26 Fluid Zoom timing curves (smooth visible
+/// glide across the entire 560ms open and 480ms close, never rushed).
+const Curve _kIOSZoomOpenCurve = Cubic(0.20, 0.88, 0.28, 1.0);
+const Curve _kIOSZoomCloseCurve = Cubic(0.22, 0.86, 0.30, 1.0);
 
-/// Apple iOS 26 App Store / MiniBili-style matched-Rect zoom route extending
-/// [GetPageRoute] with PlatformView-safe card-to-page continuity and
-/// route-driven free-2D interactive zoom dismiss.
-///
-/// Key guarantees:
-/// 1. **Zero PlatformView black blocks**: Broadcasts [LiquidGlassRouteTransitionScope]
-///    whenever the route is opening, closing, or being dragged so native iOS
-///    `UiKitView` glass chrome swaps cleanly to visually matched pure-Flutter
-///    chrome (never applying `ClipRRect`/`Transform`/`Opacity` over live
-///    `UIGlassEffect` backing stores). Home behind the route is NEVER scaled.
-/// 2. **True card-becomes-page continuity**: Hides the tapped source card on
-///    Home, shifts `VideoDetailPageV` upward by `topBarHeight * scale * (1 - t)`
-///    so its cached cover image aligns pixel-for-pixel at `y = 0` inside the
-///    card's rect at `t = 0`, and organically reveals the ambient top bar as the
-///    card expands to full screen — with ZERO opaque/black flash.
-/// 3. **Continuous 2D interactive dismiss**: Tracks finger 1:1 with responsive
-///    shrink (`1.0 -> 0.58`) & rounded corners (`0 -> 42pt`) over the dimmed
-///    Home feed, flying straight back into the source card slot on release.
+/// Apple iOS 26 App Store / MiniBili-style matched-Rect bidirectional zoom
+/// route extending [GetPageRoute] with PlatformView-safe card <-> page morph
+/// continuity and route-driven free-2D interactive zoom dismiss.
 class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   LiquidGlassZoomPageRoute({
     required super.page,
@@ -603,9 +666,16 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
            zoomOrigin ??
            (originRect != null
                ? LiquidGlassZoomOriginData(cardRect: originRect)
-               : LiquidGlassZoomOrigin.consume());
+               : LiquidGlassZoomOrigin.consume()) {
+    _liveOriginRect = _originData?.cardRect;
+    final key = _originData?.cardKey;
+    if (key != null) {
+      LiquidGlassZoomOrigin.activeHiddenCardKey.value = key;
+    }
+  }
 
   final LiquidGlassZoomOriginData? _originData;
+  Rect? _liveOriginRect;
   final ValueNotifier<Offset> _dragOffset = ValueNotifier<Offset>(Offset.zero);
   final ValueNotifier<bool> _isTransitioning = ValueNotifier<bool>(true);
   late final ValueNotifier<bool> _heavyChildMounted = ValueNotifier<bool>(
@@ -625,7 +695,38 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   Duration get transitionDuration => const Duration(milliseconds: 560);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 450);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 480);
+
+  @override
+  Simulation? createSimulation({required bool forward}) {
+    if (forward) {
+      final start = (controller?.value ?? 0.0).clamp(0.0, 1.0);
+      return _FrameCappedSimulation(
+        start: start,
+        end: 1.0,
+        durationSec: transitionDuration.inMilliseconds / 1000.0,
+      );
+    } else {
+      _refreshLiveOriginRect();
+      final start = (controller?.value ?? 1.0).clamp(0.0, 1.0);
+      if (!_interactiveDismissing && start >= 0.999) {
+        _releaseProgress = 1.0;
+        _releaseOffset = Offset.zero;
+      }
+      return _FrameCappedSimulation(
+        start: start,
+        end: 0.0,
+        durationSec: reverseTransitionDuration.inMilliseconds / 1000.0,
+      );
+    }
+  }
+
+  void _refreshLiveOriginRect() {
+    final resolved = _originData?.resolveLiveRect();
+    if (resolved != null) {
+      _liveOriginRect = resolved;
+    }
+  }
 
   @override
   AnimationController createAnimationController() {
@@ -645,13 +746,9 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
       _heavyChildMounted.value = true;
     }
     final key = _originData?.cardKey;
-    if (key != null) {
-      if (val > 0.01) {
-        if (LiquidGlassZoomOrigin.activeHiddenCardKey.value != key) {
-          LiquidGlassZoomOrigin.activeHiddenCardKey.value = key;
-        }
-      } else if (LiquidGlassZoomOrigin.activeHiddenCardKey.value == key) {
-        LiquidGlassZoomOrigin.activeHiddenCardKey.value = null;
+    if (key != null && controller?.status != AnimationStatus.dismissed) {
+      if (LiquidGlassZoomOrigin.activeHiddenCardKey.value != key) {
+        LiquidGlassZoomOrigin.activeHiddenCardKey.value = key;
       }
     }
   }
@@ -719,6 +816,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     if (ctrl.isAnimating) {
       ctrl.stop();
     }
+    _refreshLiveOriginRect();
     _interactiveDismissing = true;
     _releaseProgress = ctrl.value.clamp(0.1, 1.0);
     _releaseOffset = _dragOffset.value;
@@ -758,6 +856,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     final ctrl = controller;
     if (!_interactiveDismissing || nav == null || ctrl == null) return;
 
+    _refreshLiveOriginRect();
     _releaseProgress = ctrl.value.clamp(0.05, 1.0);
     _releaseOffset = _dragOffset.value;
     _interactiveDismissing = false;
@@ -805,13 +904,6 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    // Decouple heavy VideoDetailPageV/libmpv initialization from the 560ms
-    // card-to-page zoom flight! During opening frames (t < 0.96), render an
-    // ultra-light (< 0.5ms) pixel-matched morph shell using the card's
-    // RAM-cached cover ImageProvider so ALL 30+ spring frames render smoothly
-    // at 60/120fps with zero main-thread hitch or TV placeholder flash.
-    // Once mounted at the end of the flight, the real VideoDetailPageV stays
-    // mounted continuously across settled playback, 2D drag, and fly-back!
     final origin = _originData;
     if (origin?.coverImageProvider == null) {
       return super.buildPage(context, animation, secondaryAnimation);
@@ -822,7 +914,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
         if (mountedHeavy) {
           return super.buildPage(context, animation, secondaryAnimation);
         }
-        return _CardToVideoMorphPlaceholder(origin: origin!);
+        return _VideoPageMorphSkeleton(origin: origin!);
       },
     );
   }
@@ -838,6 +930,7 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
     final screenPadding = MediaQuery.paddingOf(context);
     final screenRect = Offset.zero & screenSize;
     final origin =
+        _liveOriginRect ??
         _originData?.cardRect ??
         Rect.fromCenter(
           center: screenRect.center,
@@ -846,7 +939,9 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
         );
     final cardRadius = _originData?.cardRadius ?? 16.0;
     final isPortraitScreen = screenSize.height >= screenSize.width;
-    final topBarHeight = isPortraitScreen ? screenPadding.top + 48.0 : 0.0;
+    // Matches VideoDetailPageV's pure ambient status bar height (padding.top)
+    final topBarHeight = isPortraitScreen ? screenPadding.top : 0.0;
+    final hasCardShell = _originData?.coverImageProvider != null;
 
     final scopedChild = LiquidGlassRouteTransitionScope(
       isTransitioning: _isTransitioning,
@@ -861,30 +956,31 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
         final double radius;
         final double scrimAlpha;
         final double yShiftFactor;
-        final double containerOpacity;
+        final double cardOverlayOpacity;
 
         if (_interactiveDismissing) {
           // 1) Interactive 2D drag — crisp rounded playing sheet following finger
           final shrink = (1.0 - raw).clamp(0.0, 1.0);
-          final dragScale = (1.0 - shrink * 0.44).clamp(0.64, 1.0);
+          final dragScale = (1.0 - shrink * 0.44).clamp(0.62, 1.0);
           rect = Rect.fromCenter(
             center: screenRect.center + _dragOffset.value,
             width: screenSize.width * dragScale,
             height: screenSize.height * dragScale,
           );
           radius = (shrink * 84.0).clamp(0.0, 42.0);
-          scrimAlpha = 0.46 * raw;
+          scrimAlpha = 0.48 * raw;
           yShiftFactor = 0.0;
-          containerOpacity = 1.0;
+          cardOverlayOpacity = 0.0;
         } else if (animation.status == AnimationStatus.reverse) {
-          // 2) Reverse pop — continuously glides from finger-release frame right
-          // back into the source card's exact slot & thumbnail rect.
+          // 2) Reverse pop — continuously flies from finger-release frame right
+          //    back into the EMPTY source card slot, morphing from detail page
+          //    back into the exact rounded VideoCard!
           final denom = _releaseProgress > 0.05 ? _releaseProgress : 1.0;
           final u = (raw / denom).clamp(0.0, 1.0);
           final t = 1.0 - _kIOSZoomCloseCurve.transform(1.0 - u);
 
           final startShrink = (1.0 - _releaseProgress).clamp(0.0, 1.0);
-          final startScale = (1.0 - startShrink * 0.44).clamp(0.64, 1.0);
+          final startScale = (1.0 - startShrink * 0.44).clamp(0.62, 1.0);
           final startRect = Rect.fromCenter(
             center: screenRect.center + _releaseOffset,
             width: screenSize.width * startScale,
@@ -894,25 +990,29 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
 
           rect = Rect.lerp(origin, startRect, t)!;
           radius = lerpDouble(cardRadius, startRadius, t)!;
-          scrimAlpha = 0.46 * raw;
+          scrimAlpha = 0.48 * t;
           yShiftFactor = 1.0 - t;
-          // Only fade out in the very last 12% as it lands squarely onto the card
-          containerOpacity = (u / 0.12).clamp(0.0, 1.0);
+          cardOverlayOpacity = hasCardShell
+              ? ((0.68 - t) / 0.50).clamp(0.0, 1.0)
+              : 0.0;
         } else if (raw >= 0.999) {
           // 3) Settled at full screen — zero clip, zero transform, native glass live
           rect = screenRect;
           radius = 0.0;
-          scrimAlpha = 0.46;
+          scrimAlpha = 0.48;
           yShiftFactor = 0.0;
-          containerOpacity = 1.0;
+          cardOverlayOpacity = 0.0;
         } else {
-          // 4) Forward open — continuous matched-Rect card-to-page morph
+          // 4) Forward open — exact VideoCard lifts out of its empty slot and
+          //    morphs continuously into the full-screen VideoDetailPage!
           final t = _kIOSZoomOpenCurve.transform(raw);
           rect = Rect.lerp(origin, screenRect, t)!;
           radius = lerpDouble(cardRadius, 0.0, t)!;
-          scrimAlpha = 0.46 * t;
+          scrimAlpha = 0.48 * t;
           yShiftFactor = 1.0 - t;
-          containerOpacity = 1.0;
+          cardOverlayOpacity = hasCardShell
+              ? (1.0 - (t / 0.46)).clamp(0.0, 1.0)
+              : 0.0;
         }
 
         final isSettled =
@@ -942,6 +1042,27 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
           ),
         );
 
+        final Widget clippedBody = ClipRRect(
+          borderRadius: BorderRadius.all(Radius.circular(radius)),
+          clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              pageContent,
+              if (cardOverlayOpacity > 0.005 && _originData != null)
+                IgnorePointer(
+                  child: Opacity(
+                    opacity: cardOverlayOpacity,
+                    child: _CardMorphShell(
+                      origin: _originData,
+                      radius: radius,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -952,14 +1073,22 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
             ),
             Positioned.fromRect(
               rect: rect,
-              child: Opacity(
-                opacity: containerOpacity,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.all(Radius.circular(radius)),
-                  clipBehavior: radius > 0.5 ? Clip.antiAlias : Clip.none,
-                  child: pageContent,
-                ),
-              ),
+              child: isSettled
+                  ? clippedBody
+                  : DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.all(Radius.circular(radius)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.34),
+                            blurRadius: 28,
+                            spreadRadius: -4,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: clippedBody,
+                    ),
             ),
           ],
         );
@@ -969,11 +1098,106 @@ class LiquidGlassZoomPageRoute<T> extends GetPageRoute<T> {
   }
 }
 
-/// Ultra-lightweight (< 0.5ms) geometry-matched placeholder rendered ONLY during
-/// the 560ms opening zoom flight so heavy `VideoDetailPageV`/`libmpv` init never
-/// blocks frame 0 of the card-to-page spring morph.
-class _CardToVideoMorphPlaceholder extends StatelessWidget {
-  const _CardToVideoMorphPlaceholder({required this.origin});
+/// Exact visual replica of the Home `VideoCardV` rendered at the card end of
+/// both Card -> Page open and Page -> Card close morphs so the transition reads
+/// unmistakably as the card itself transforming into/from the detail page.
+class _CardMorphShell extends StatelessWidget {
+  const _CardMorphShell({
+    required this.origin,
+    required this.radius,
+  });
+
+  final LiquidGlassZoomOriginData origin;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardSurface = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.07);
+    final titleColor = isDark ? Colors.white : const Color(0xFF1C1C1E);
+    final metaColor = isDark
+        ? Colors.white.withValues(alpha: 0.62)
+        : Colors.black.withValues(alpha: 0.54);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: cardSurface,
+        borderRadius: BorderRadius.all(Radius.circular(radius)),
+        border: Border.all(color: borderColor, width: 0.6),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final w = constraints.maxWidth;
+          final coverH = math.min(
+            constraints.maxHeight * 0.72,
+            w / origin.coverAspectRatio,
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: w,
+                height: math.max(1.0, coverH),
+                child: Image(
+                  image: origin.coverImageProvider!,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                ),
+              ),
+              if (constraints.maxHeight - coverH > 26)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(9, 7, 9, 6),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (origin.title?.isNotEmpty == true)
+                          Text(
+                            origin.title!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              height: 1.3,
+                              color: titleColor,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                        const Spacer(),
+                        if (origin.ownerName?.isNotEmpty == true)
+                          Text(
+                            origin.ownerName!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w400,
+                              color: metaColor,
+                              decoration: TextDecoration.none,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Ultra-lightweight (< 0.5ms) geometry-matched detail shell rendered ONLY
+/// during the 560ms opening zoom flight so heavy `VideoDetailPageV`/`libmpv`
+/// init never blocks frame 0 of the card-to-page morph. Matches the exact
+/// button-free mirrored-reflection status bar + 16:9 cover + `详情 | 评论` bar.
+class _VideoPageMorphSkeleton extends StatelessWidget {
+  const _VideoPageMorphSkeleton({required this.origin});
 
   final LiquidGlassZoomOriginData origin;
 
@@ -983,15 +1207,9 @@ class _CardToVideoMorphPlaceholder extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final padding = MediaQuery.paddingOf(context);
     final size = MediaQuery.sizeOf(context);
-    final topBarH = padding.top + 48.0;
+    final topBarH = padding.top;
     final videoH = size.width * 9.0 / 16.0;
     final surface = isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
-    final orbFill = isDark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.white.withValues(alpha: 0.72);
-    final orbBorder = isDark
-        ? Colors.white.withValues(alpha: 0.22)
-        : Colors.black.withValues(alpha: 0.08);
     final iconColor = isDark ? Colors.white : const Color(0xFF1C1C1E);
     final trackColor = isDark
         ? Colors.white.withValues(alpha: 0.11)
@@ -1000,57 +1218,41 @@ class _CardToVideoMorphPlaceholder extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.24)
         : Colors.white.withValues(alpha: 0.92);
 
-    Widget glassOrb(IconData icon, {double iconSize = 20}) => Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: orbFill,
-        shape: BoxShape.circle,
-        border: Border.all(color: orbBorder, width: 0.6),
-      ),
-      child: Icon(icon, size: iconSize, color: iconColor),
-    );
-
     return ColoredBox(
       color: surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top ambient header matching VideoDetailPageV's exact padding.top + 48
-          SizedBox(
-            height: topBarH,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: isDark
-                          ? const [Color(0xFF141418), Color(0xFF222028)]
-                          : const [Color(0xFFEAECEF), Color(0xFFF2F2F7)],
+          // Top ambient status bar (pure vertically mirrored blurred cover,
+          // matching LiveVideoAmbientBackdrop with ZERO buttons!)
+          if (topBarH > 0)
+            SizedBox(
+              height: topBarH,
+              child: ClipRect(
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(
+                    sigmaX: 20,
+                    sigmaY: 20,
+                    tileMode: TileMode.mirror,
+                  ),
+                  child: OverflowBox(
+                    alignment: Alignment.bottomCenter,
+                    minWidth: size.width,
+                    maxWidth: size.width,
+                    minHeight: videoH,
+                    maxHeight: videoH,
+                    child: Transform.flip(
+                      flipY: true,
+                      child: Image(
+                        image: origin.coverImageProvider!,
+                        fit: BoxFit.cover,
+                        gaplessPlayback: true,
+                      ),
                     ),
                   ),
                 ),
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  top: padding.top + 4,
-                  height: 40,
-                  child: Row(
-                    children: [
-                      glassOrb(Icons.chevron_left_rounded, iconSize: 26),
-                      const Spacer(),
-                      glassOrb(Icons.subtitles_outlined, iconSize: 19),
-                      const SizedBox(width: 10),
-                      glassOrb(Icons.more_horiz_rounded, iconSize: 22),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
           // 16:9 RAM-cached cover matching exact VideoDetailPageV player rect
           SizedBox(
             width: size.width,
@@ -1088,6 +1290,7 @@ class _CardToVideoMorphPlaceholder extends StatelessWidget {
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
                                 color: iconColor,
+                                decoration: TextDecoration.none,
                               ),
                             ),
                           ),
@@ -1101,6 +1304,7 @@ class _CardToVideoMorphPlaceholder extends StatelessWidget {
                               fontSize: 13.5,
                               fontWeight: FontWeight.w500,
                               color: iconColor.withValues(alpha: 0.72),
+                              decoration: TextDecoration.none,
                             ),
                           ),
                         ),

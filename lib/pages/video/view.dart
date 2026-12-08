@@ -494,14 +494,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       (NativeIOSGlass.isIOS && isFullScreen) ||
       (isWindowMode && isFullScreen && !isPortrait);
 
-  bool get _usesMiniBiliTopNav =>
-      NativeIOSGlass.isIOS &&
-      isPortrait &&
-      !isFullScreen &&
-      (!videoDetailController.horizontalScreen ||
-          (maxWidth / maxHeight < kScreenRatio &&
-              maxWidth / Style.aspectRatio16x9 < 0.4 * maxHeight));
-
   Widget get childWhenDisabled {
     return Obx(
       () {
@@ -530,9 +522,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                       statusBarBrightness = .dark;
                       statusBarIconBrightness = .light;
                     }
-                    final barHeight = isIOSPortrait
-                        ? padding.top + 48.0
-                        : padding.top;
                     Widget? statusBackground;
                     if (isPortrait) {
                       final route = ModalRoute.of(context);
@@ -540,44 +529,24 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                           route is LiquidGlassZoomPageRoute
                           ? route.zoomOrigin?.coverImageProvider
                           : null;
-                      final Widget ambientBackdrop = ClipRect(
-                        child: LiveVideoAmbientBackdrop(
-                          plPlayerController:
-                              videoDetailController.plPlayerController,
-                          coverUrl: coverUrl,
-                          initialCoverProvider: cachedCoverProvider,
-                          isDark: isDark,
-                          surfaceColor: colorScheme.surface,
-                          scrollRatio: scrollRatio,
-                          videoReady: videoReady,
-                        ),
+                      statusBackground = LiveVideoAmbientBackdrop(
+                        plPlayerController:
+                            videoDetailController.plPlayerController,
+                        coverUrl: coverUrl,
+                        initialCoverProvider: cachedCoverProvider,
+                        isDark: isDark,
+                        surfaceColor: colorScheme.surface,
+                        scrollRatio: scrollRatio,
+                        videoReady: videoReady,
                       );
-                      if (isIOSPortrait) {
-                        statusBackground = Stack(
-                          fit: StackFit.expand,
-                          clipBehavior: Clip.none,
-                          children: [
-                            ambientBackdrop,
-                            Positioned(
-                              left: 14,
-                              right: 14,
-                              top: padding.top + 4,
-                              height: 40,
-                              child: _buildMiniBiliTopNavRow(scrollRatio),
-                            ),
-                          ],
-                        );
-                      } else {
-                        statusBackground = ambientBackdrop;
-                      }
                     }
                     return SimpleAppBar(
-                      height: barHeight,
+                      height: padding.top,
                       backgroundColor: isDark
                           ? Colors.black
                           : colorScheme.surface,
                       background: statusBackground,
-                      clipBackground: !isIOSPortrait,
+                      clipBackground: true,
                       brightness: brightness,
                       statusBarBrightness: statusBarBrightness,
                       statusBarIconBrightness: statusBarIconBrightness,
@@ -591,9 +560,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
             controller: videoDetailController.scrollCtr,
             scrollBehavior: const NoOverscrollIndicator(),
             pinnedHeaderSliverHeightBuilder: () {
-              final collapsedExtent = NativeIOSGlass.isIOS && isPortrait
-                  ? 0.0
-                  : kToolbarHeight;
               double pinnedHeight = this.isFullScreen || !isPortrait
                   ? maxHeight - (isWindowMode && !isPortrait ? 0 : padding.top)
                   : videoDetailController.isExpanding ||
@@ -602,7 +568,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   : videoDetailController.isCollapsing ||
                         (plPlayerController?.playerStatus.isPlaying ?? false)
                   ? videoDetailController.minVideoHeight
-                  : collapsedExtent;
+                  : kToolbarHeight;
               if (videoDetailController.isExpanding &&
                   videoDetailController.animationController.value == 1) {
                 videoDetailController.isExpanding = false;
@@ -628,9 +594,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   : videoDetailController.videoHeight;
               return [
                 VideoHeader(
-                  minExtent: NativeIOSGlass.isIOS && isPortrait
-                      ? 0.0
-                      : kToolbarHeight,
+                  minExtent: kToolbarHeight,
                   maxExtent: height,
                   minVideoHeight: videoDetailController.minVideoHeight,
                   onScrollRatioChanged: videoDetailController.scrollRatio.call,
@@ -674,200 +638,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
   }
 
-  Widget _buildMiniBiliTopNavRow(double scrollRatio) {
-    final ctr = videoDetailController.plPlayerController;
-    final playStat = videoDetailController.playedTime == null
-        ? '立即播放'
-        : (plPlayerController?.isCompleted == true ? '重新播放' : '继续播放');
-    final playAlpha = ((scrollRatio - 0.35) / 0.45).clamp(0.0, 1.0);
-    final entries = <(NativeIOSMenuItem, VoidCallback)>[
-      (
-        const NativeIOSMenuItem(title: '发弹幕', symbol: 'bubble.left'),
-        videoDetailController.showShootDanmakuSheet,
-      ),
-      (
-        const NativeIOSMenuItem(title: '弹幕设置', symbol: 'captions.bubble'),
-        () => (videoDetailController.headerCtrKey.currentState
-                as HeaderControlState?)
-            ?.showSetDanmaku(),
-      ),
-      (
-        const NativeIOSMenuItem(title: '播放器设置', symbol: 'slider.horizontal.3'),
-        () => (videoDetailController.headerCtrKey.currentState
-                as HeaderControlState?)
-            ?.showSettingSheet(),
-      ),
-      (
-        const NativeIOSMenuItem(title: '画中画', symbol: 'pip.enter'),
-        ctr.enterPip,
-      ),
-      if (!videoDetailController.isFileSource)
-        (
-          const NativeIOSMenuItem(title: '投屏', symbol: 'airplayvideo'),
-          videoDetailController.onCast,
-        ),
-      (
-        const NativeIOSMenuItem(title: '稍后再看', symbol: 'clock'),
-        introController.viewLater,
-      ),
-      if (videoDetailController.epId == null)
-        (
-          const NativeIOSMenuItem(title: '查看笔记', symbol: 'note.text'),
-          () => videoDetailController.showNoteList(context),
-        ),
-      if (!videoDetailController.isFileSource)
-        (
-          const NativeIOSMenuItem(title: '缓存视频', symbol: 'arrow.down.circle'),
-          () => videoDetailController.onDownload(context),
-        ),
-      if (videoDetailController.cover.value.isNotEmpty)
-        (
-          const NativeIOSMenuItem(title: '保存封面', symbol: 'photo'),
-          () => ImageUtils.downloadImg([videoDetailController.cover.value]),
-        ),
-      if (!videoDetailController.isFileSource && videoDetailController.isUgc)
-        (
-          const NativeIOSMenuItem(title: '听音频', symbol: 'headphones'),
-          videoDetailController.toAudioPage,
-        ),
-      (
-        const NativeIOSMenuItem(title: '返回主页', symbol: 'house'),
-        ctr.onCloseAll,
-      ),
-      (
-        const NativeIOSMenuItem(
-          title: '举报',
-          symbol: 'exclamationmark.bubble',
-          destructive: true,
-        ),
-        () {
-          if (!Accounts.main.isLogin) {
-            SmartDialog.showToast('账号未登录');
-          } else {
-            PageUtils.reportVideo(videoDetailController.aid);
-          }
-        },
-      ),
-    ];
-
-    return Row(
-      children: [
-        NativeIOSGlassButton(
-          symbol: 'chevron.left',
-          size: 40,
-          symbolSize: 17,
-          style: NativeIOSButtonStyle.glass,
-          onPressed: Get.back,
-          fallback: Icon(
-            Icons.chevron_left_rounded,
-            size: 26,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        Expanded(
-          child: Center(
-            child: playAlpha > 0.02
-                ? Opacity(
-                    opacity: playAlpha,
-                    child: LiquidGlassPill(
-                      variant: LiquidGlassVariant.regular,
-                      enableBlur: true,
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      onTap: () {
-                        if (!videoDetailController.isFileSource &&
-                            videoDetailController.isQuerying) {
-                          return;
-                        }
-                        if (videoDetailController.autoPlay) {
-                          continuePlay();
-                        } else {
-                          handlePlay();
-                        }
-                      },
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.play_arrow_rounded,
-                            size: 18,
-                            color: colorScheme.primary,
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            playStat,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ),
-        Obx(() {
-          final enableShowDanmaku = ctr.enableShowDanmaku.value;
-          void toggleDanmaku() {
-            final newVal = !enableShowDanmaku;
-            ctr.enableShowDanmaku.value = newVal;
-            if (!ctr.tempPlayerConf) {
-              GStorage.setting.put(SettingBoxKey.enableShowDanmaku, newVal);
-            }
-          }
-
-          return NativeIOSGlassButton(
-            symbol: enableShowDanmaku
-                ? 'captions.bubble.fill'
-                : 'captions.bubble',
-            size: 40,
-            symbolSize: 16,
-            style: NativeIOSButtonStyle.glass,
-            foregroundColor: enableShowDanmaku
-                ? colorScheme.primary
-                : colorScheme.onSurfaceVariant,
-            onPressed: toggleDanmaku,
-            fallback: Icon(
-              enableShowDanmaku ? CustomIcons.dm_on : CustomIcons.dm_off,
-              size: 19,
-              color: enableShowDanmaku
-                  ? colorScheme.primary
-                  : colorScheme.onSurfaceVariant,
-            ),
-          );
-        }),
-        const SizedBox(width: 10),
-        NativeIOSGlassButton(
-          symbol: 'ellipsis',
-          size: 40,
-          symbolSize: 16,
-          style: NativeIOSButtonStyle.glass,
-          menuItems: [for (final e in entries) e.$1],
-          onMenuSelected: (idx) {
-            if (idx >= 0 && idx < entries.length) {
-              entries[idx].$2();
-            }
-          },
-          fallback: Icon(
-            Icons.more_horiz_rounded,
-            size: 22,
-            color: colorScheme.onSurface,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildOverlayToolBar(double scrollRatio) {
-    if (NativeIOSGlass.isIOS && isPortrait) {
-      return Opacity(
-        opacity: scrollRatio,
-        child: ColoredBox(color: colorScheme.surface),
-      );
-    }
     final IconData icon;
     final String playStat;
     if (videoDetailController.playedTime == null) {
@@ -1361,12 +1132,11 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     if (!videoDetailController.autoPlay) {
       return Stack(
         children: [
-          if (!_usesMiniBiliTopNav)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: kToolbarHeight,
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: kToolbarHeight,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
@@ -1587,7 +1357,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
               introController: introController,
               headerControl: HeaderControl(
                 key: videoDetailController.headerCtrKey,
-                isPortrait: _usesMiniBiliTopNav,
+                isPortrait: isPortrait,
                 controller: videoDetailController.plPlayerController,
                 videoDetailCtr: videoDetailController,
                 heroTag: heroTag,
@@ -1658,14 +1428,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         final fullScreen = isFullScreen;
         final locked =
             videoDetailController.plPlayerController.controlsLock.value;
-        final topBarH = padding.top + 48.0;
+        final topBarH = padding.top;
         return LiquidGlassDismissiblePage(
           enabled:
               isPortrait &&
               !fullScreen &&
               !videoDetailController.plPlayerController.isPipMode &&
               !locked,
-          topPullBand: topBarH,
+          topPullBand: topBarH + 44.0,
           videoBottom: topBarH + videoDetailController.minVideoHeight,
           canSwipeRightFromBody: () => videoDetailController.tabCtr.index == 0,
           canPullDownFromBody: () =>

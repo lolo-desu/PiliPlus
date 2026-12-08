@@ -1589,32 +1589,22 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          if (NativeIOSGlass.isIOS &&
-                              !isFullScreen &&
-                              widget.videoDetailController != null &&
-                              MediaQuery.sizeOf(context).height >=
-                                  MediaQuery.sizeOf(context).width)
-                            Offstage(
-                              offstage: true,
-                              child: widget.headerControl,
-                            )
-                          else
-                            AppBarAni(
-                              isTop: true,
-                              controller: _animationController,
-                              isFullScreen: isFullScreen,
-                              removeSafeArea: plPlayerController.removeSafeArea,
-                              child: plPlayerController.isDesktopPip
-                                  ? GestureDetector(
-                                      behavior: HitTestBehavior.translucent,
-                                      onPanStart: (_) => WindowController
-                                          .instance
-                                          .window
-                                          ?.startDragging(),
-                                      child: widget.headerControl,
-                                    )
-                                  : widget.headerControl,
-                            ),
+                          AppBarAni(
+                            isTop: true,
+                            controller: _animationController,
+                            isFullScreen: isFullScreen,
+                            removeSafeArea: plPlayerController.removeSafeArea,
+                            child: plPlayerController.isDesktopPip
+                                ? GestureDetector(
+                                    behavior: HitTestBehavior.translucent,
+                                    onPanStart: (_) => WindowController
+                                        .instance
+                                        .window
+                                        ?.startDragging(),
+                                    child: widget.headerControl,
+                                  )
+                                : widget.headerControl,
+                          ),
                           AppBarAni(
                             isTop: false,
                             controller: _animationController,

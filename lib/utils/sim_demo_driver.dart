@@ -219,26 +219,31 @@ abstract final class SimDemoDriver {
         ),
       );
 
-    // Move past touch slop immediately on the first tick so slow software CI
-    // frames can never dwell <18pt for 500ms and falsely trigger LongPress
-    // (e.g., comment context menu or PLVideoPlayer 3x long-press speed).
+    // Step past the 8pt zoom-dismiss threshold in two 9pt micro-steps (36ms
+    // total) so:
+    //  1) _ZoomDismissGestureRecognizer (8pt) wins BEFORE inner PLVideoPlayer
+    //     VerticalDragGestureRecognizer (18pt slop) on center-video pull-down,
+    //  2) total displacement clears 18pt in 36ms so LongPressGestureRecognizer
+    //     (500ms) can NEVER falsely trigger on slow software CI frames.
     final totalVec = to - from;
     final totalDist = totalVec.distance;
     Offset prev = from;
     if (totalDist > 22.0) {
-      await Future<void>.delayed(const Duration(milliseconds: 24));
-      final kick = from + totalVec * (22.0 / totalDist);
-      ts = Duration(milliseconds: DateTime.now().millisecondsSinceEpoch);
-      gb.handlePointerEvent(
-        PointerMoveEvent(
-          timeStamp: ts,
-          kind: PointerDeviceKind.touch,
-          pointer: pointer,
-          position: kick,
-          delta: kick - prev,
-        ),
-      );
-      prev = kick;
+      for (final stepDist in const [9.5, 19.0]) {
+        await Future<void>.delayed(const Duration(milliseconds: 18));
+        final kick = from + totalVec * (stepDist / totalDist);
+        ts = Duration(milliseconds: DateTime.now().millisecondsSinceEpoch);
+        gb.handlePointerEvent(
+          PointerMoveEvent(
+            timeStamp: ts,
+            kind: PointerDeviceKind.touch,
+            pointer: pointer,
+            position: kick,
+            delta: kick - prev,
+          ),
+        );
+        prev = kick;
+      }
     }
 
     final startPos = prev;
@@ -321,19 +326,21 @@ abstract final class SimDemoDriver {
       _emit('HOME_READY');
       await Future<void>.delayed(const Duration(milliseconds: 500));
 
-      // 2. Smooth Home scroll
+      // 2. Smooth Home scroll (scroll down 250pt then back up 190pt — never
+      //    overscroll past 0 so RefreshIndicator NEVER replaces the feed cards
+      //    before we test returning straight into the exact empty card slot!)
       await _smoothDrag(
         from: Offset(screen.width * 0.5, screen.height * 0.68),
-        to: Offset(screen.width * 0.5, screen.height * 0.34),
-        duration: const Duration(milliseconds: 500),
+        to: Offset(screen.width * 0.5, screen.height * 0.38),
+        duration: const Duration(milliseconds: 520),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 350));
       await _smoothDrag(
-        from: Offset(screen.width * 0.5, screen.height * 0.36),
-        to: Offset(screen.width * 0.5, screen.height * 0.72),
-        duration: const Duration(milliseconds: 500),
+        from: Offset(screen.width * 0.5, screen.height * 0.42),
+        to: Offset(screen.width * 0.5, screen.height * 0.64),
+        duration: const Duration(milliseconds: 520),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await Future<void>.delayed(const Duration(milliseconds: 600));
 
       cards = _findVisibleVideoCards(screen);
       final leftCard = cards.isNotEmpty
@@ -353,9 +360,10 @@ abstract final class SimDemoDriver {
       await Future<void>.delayed(const Duration(milliseconds: 6500));
       _emit('VIDEO_READY');
 
-      // 4. Tap video center to show controls -> proves ZERO back/header buttons
-      //    inside the portrait video player
-      final videoCenter = Offset(screen.width * 0.5, 210);
+      // 4. Tap video center to show in-player controls -> proves back & header
+      //    buttons live cleanly INSIDE the video player and auto-hide cleanly,
+      //    while the status bar above has ZERO buttons & pure live reflection.
+      final videoCenter = Offset(screen.width * 0.5, 170);
       await _tap(videoCenter);
       await Future<void>.delayed(const Duration(milliseconds: 1400));
       _emit('CONTROLS_SHOWN');
@@ -406,12 +414,12 @@ abstract final class SimDemoDriver {
 
       debugPrint('SIM_DEMO: interactive video pull-down 2D drag dismiss');
       await _smoothDrag(
-        from: Offset(screen.width * 0.50, 200),
-        to: Offset(screen.width * 0.54, 420),
+        from: Offset(screen.width * 0.50, 175),
+        to: Offset(screen.width * 0.54, 410),
         duration: const Duration(milliseconds: 680),
         holdBeforeRelease: const Duration(milliseconds: 480),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
 
       _emit('DONE');
     } catch (e, st) {
